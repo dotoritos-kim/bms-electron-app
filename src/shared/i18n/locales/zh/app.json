@@ -14,18 +14,27 @@
     "infoSampleRate": "采样率",
     "infoSelection": "选区",
     "infoView": "视图",
+    "loadFailed": "Could not open audio: {{message}}",
     "loading": "加载中…",
     "markerCountSummary": "{{markerCount}} 个标记 → {{sliceCount}} 个切片",
     "openButton": "打开音频",
     "playButton": "播放",
     "playSelectionButton": "播放选区",
+    "replaceConfirm": "Open another audio file? {{count}} marker will be lost.",
+    "replaceConfirm_other": "Open another audio file? {{count}} markers will be lost.",
+    "saveDisabledHint": "Add at least one marker to slice.",
     "sensitivityHint": "越高检测到的起音越多（空格：播放，M：标记，Ctrl+Z：撤销标记，+/-：缩放）",
+    "sensitivityInputLabel": "Sensitivity (%)",
     "sensitivityLabel": "灵敏度",
+    "shortcutsHint": "Click: set position · Drag: select range · Double-click: add/remove marker · Drag marker: move · Space: play · M: marker · Delete: remove marker at position · Ctrl+Z: undo · +/- or Ctrl+wheel: zoom",
     "sliceAndSaveButton": "切片并保存",
     "slicingButton": "切片中…",
     "stopButton": "停止",
     "title": "音频切片器",
-    "viewportTooltip": "当前视口在完整音频中的位置"
+    "undoButton": "Undo",
+    "viewportTooltip": "当前视口在完整音频中的位置",
+    "zoomInLabel": "Zoom in (+)",
+    "zoomOutLabel": "Zoom out (-)"
   },
   "dialogs": {
     "autoChart": {
@@ -135,10 +144,25 @@
       "saveDialog": {
         "namePlaceholder": "排列名称",
         "tagsPlaceholder": "标签（逗号分隔）",
-        "title": "保存排列"
+        "title": "保存排列",
+        "nameLabel": "Name",
+        "categoryLabel": "Category",
+        "tagsLabel": "Tags",
+        "selectionSummary": "{{notes}} selected notes · {{beats}} beats",
+        "duplicateName": "A pattern with this name already exists"
       },
       "saveSelectionButton": "将选中音符保存为排列",
-      "searchPlaceholder": "搜索…"
+      "searchPlaceholder": "搜索…",
+      "noSelection": "Select notes in the editor first to save them as a pattern",
+      "saved": "Saved pattern '{{name}}'",
+      "saveFailed": "Could not save the pattern (storage may be full)",
+      "deleted": "Deleted pattern '{{name}}'",
+      "undo": "Undo",
+      "undoFailed": "Could not undo the deletion",
+      "clearSearch": "Clear search",
+      "deleteAria": "Delete pattern '{{name}}'",
+      "applyAria": "Apply pattern '{{name}}' at the current position",
+      "dismiss": "Dismiss"
     }
   },
   "errors": {

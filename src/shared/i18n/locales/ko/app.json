@@ -15,18 +15,27 @@
     "infoSampleRate": "샘플레이트",
     "infoSelection": "선택",
     "infoView": "뷰",
+    "loadFailed": "오디오를 열지 못했습니다: {{message}}",
     "loading": "로딩...",
     "markerCountSummary": "{{markerCount}}개 마커 → {{sliceCount}}개 슬라이스",
     "openButton": "오디오 열기",
     "playButton": "재생",
     "playSelectionButton": "선택 구간 재생",
+    "replaceConfirm": "다른 오디오를 열까요? 지금 마커 {{count}}개가 사라집니다.",
+    "replaceConfirm_other": "다른 오디오를 열까요? 지금 마커 {{count}}개가 사라집니다.",
+    "saveDisabledHint": "마커를 1개 이상 추가해야 쪼갤 수 있습니다.",
     "sensitivityHint": "높을수록 더 많은 온셋 감지 (Space: 재생, M: 마커, Ctrl+Z: 마커 실행취소, +/-: 줌)",
+    "sensitivityInputLabel": "감도 (%)",
     "sensitivityLabel": "감도",
+    "shortcutsHint": "클릭: 위치 선택 · 드래그: 구간 선택 · 더블클릭: 마커 추가/삭제 · 마커 드래그: 이동 · Space: 재생 · M: 마커 · Delete: 선택 위치 마커 삭제 · Ctrl+Z: 실행취소 · +/-·Ctrl+휠: 줌",
     "sliceAndSaveButton": "슬라이스 & 저장",
     "slicingButton": "슬라이스 중...",
     "stopButton": "정지",
     "title": "오디오 슬라이서",
-    "viewportTooltip": "전체 오디오 내 현재 뷰포트 위치"
+    "undoButton": "실행취소",
+    "viewportTooltip": "전체 오디오 내 현재 뷰포트 위치",
+    "zoomInLabel": "확대 (+)",
+    "zoomOutLabel": "축소 (-)"
   },
   "dialogs": {
     "autoChart": {
@@ -211,10 +220,25 @@
       "saveDialog": {
         "namePlaceholder": "패턴 이름",
         "tagsPlaceholder": "태그 (쉼표 구분)",
-        "title": "패턴 저장"
+        "title": "패턴 저장",
+        "nameLabel": "이름",
+        "categoryLabel": "분류",
+        "tagsLabel": "태그",
+        "selectionSummary": "선택한 노트 {{notes}}개 · {{beats}}비트",
+        "duplicateName": "같은 이름의 패턴이 이미 있습니다"
       },
       "saveSelectionButton": "선택 노트를 패턴으로 저장",
-      "searchPlaceholder": "검색..."
+      "searchPlaceholder": "검색...",
+      "noSelection": "먼저 에디터에서 패턴으로 저장할 노트를 선택하세요",
+      "saved": "'{{name}}' 패턴을 저장했습니다",
+      "saveFailed": "패턴을 저장하지 못했습니다 (저장 공간이 부족할 수 있습니다)",
+      "deleted": "'{{name}}' 패턴을 삭제했습니다",
+      "undo": "되돌리기",
+      "undoFailed": "삭제를 되돌리지 못했습니다",
+      "clearSearch": "검색어 지우기",
+      "deleteAria": "'{{name}}' 패턴 삭제",
+      "applyAria": "'{{name}}' 패턴을 현재 위치에 적용",
+      "dismiss": "알림 닫기"
     }
   },
   "errors": {

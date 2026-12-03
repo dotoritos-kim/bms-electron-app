@@ -1,6 +1,6 @@
 import { allocateObjectIds, canonicalObjectId } from '@rhythm-archive/bms-core';
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { X, Upload, Scissors, Play, Square, ZoomIn, ZoomOut, Wand2 } from 'lucide-react';
+import { X, Upload, Scissors, Play, Square, ZoomIn, ZoomOut, Wand2, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 function getDirname(filePath: string): string {
@@ -116,17 +116,25 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
   const onsetThreshold = thresholdFromSensitivity(sensitivity);
   /** Marker history for local undo (Ctrl+Z inside the slicer). */
   const markerHistoryRef = useRef<SliceMarker[][]>([]);
+  /** Mirrors markerHistoryRef.current.length so the Undo button can enable/disable. */
+  const [historyDepth, setHistoryDepth] = useState(0);
+  /** Markers before a marker drag; pushed to history on the first real move. */
+  const dragSnapshotRef = useRef<SliceMarker[] | null>(null);
   const pushMarkerHistory = useCallback((prev: SliceMarker[]) => {
     markerHistoryRef.current = [...markerHistoryRef.current.slice(-49), prev];
+    setHistoryDepth(markerHistoryRef.current.length);
   }, []);
   const undoMarkers = useCallback(() => {
     const hist = markerHistoryRef.current;
     if (hist.length === 0) return false;
     const last = hist[hist.length - 1];
     markerHistoryRef.current = hist.slice(0, -1);
+    setHistoryDepth(markerHistoryRef.current.length);
     setMarkers(last);
     return true;
   }, []);
+  /** Shown inline in the empty area when the last open failed. */
+  const [loadError, setLoadError] = useState<string | null>(null);
   // isDragging removed. Use isDraggingRef only to avoid toolbar re-render flicker
   const [autoSliceMsgType, setAutoSliceMsgType] = useState<'warning' | 'success' | null>(null);
   const [autoSliceCount, setAutoSliceCount] = useState(0);
@@ -182,10 +190,13 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
 
   // Load audio file
   const handleOpenFile = useCallback(async () => {
+    // Opening another file wipes the current markers, so ask first.
+    if (markers.length > 0 && !window.confirm(t('audioSlicer.replaceConfirm', { count: markers.length }))) return;
     const path = await window.api.file.openAudioFile();
     if (!path) return;
 
     setLoading(true);
+    setLoadError(null);
     try {
       const arrayBuffer = await window.api.audio.readFile(path);
       if (!audioCtxRef.current) {
@@ -196,19 +207,23 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
       setFileName(path.split(/[/\\]/).pop() || '');
       setViewStart(0);
       setViewDuration(Math.min(10, buffer.duration));
-      setMarkers((prev) => { pushMarkerHistory(prev); return []; });
+      setMarkers([]); // new file: old markers and their history no longer apply
       setSelStart(null);
       setSelEnd(null);
       monoRef.current = mixdownToMono(buffer);
       waveformRef.current = downsampleWaveform(monoRef.current, 4000);
       markerHistoryRef.current = [];
+      setHistoryDepth(0);
+      setAutoSliceMsgType(null);
     } catch (err) {
       console.error('[AudioSlicer] Failed to load:', err);
-      onError?.('load', err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setLoadError(message);
+      onError?.('load', message);
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, [onError, markers.length, t]);
 
   // Auto onset detection
   const handleAutoSlice = useCallback(() => {
@@ -358,6 +373,9 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
     const tolerance = viewDuration * 0.008;
     const nearIdx = markers.findIndex((m) => Math.abs(m.time - t) < tolerance);
     if (nearIdx >= 0) {
+      // Snapshot now, push only once the marker actually moves (a plain click
+      // or the two mousedowns of a double-click must not add no-op undo steps).
+      dragSnapshotRef.current = markers;
       draggingMarkerRef.current = nearIdx;
       isDraggingRef.current = true;
       return;
@@ -382,6 +400,7 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
     }
     if (draggingMarkerRef.current !== null) {
       const t = Math.min(audioBuffer?.duration ?? Infinity, Math.max(0, getTimeFromX(e.clientX)));
+      if (dragSnapshotRef.current) { pushMarkerHistory(dragSnapshotRef.current); dragSnapshotRef.current = null; }
       setMarkers((prev) => {
         const updated = [...prev];
         updated[draggingMarkerRef.current!] = { ...updated[draggingMarkerRef.current!], time: t };
@@ -390,7 +409,7 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
       return;
     }
     setSelEnd(getTimeFromX(e.clientX));
-  }, [getTimeFromX, viewDuration, audioBuffer]);
+  }, [getTimeFromX, viewDuration, audioBuffer, pushMarkerHistory]);
 
   const handleMouseUp = useCallback(() => {
     if (panningRef.current) {
@@ -403,6 +422,7 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
       });
       draggingMarkerRef.current = null;
     }
+    dragSnapshotRef.current = null;
     isDraggingRef.current = false;
   }, []);
 
@@ -475,6 +495,29 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
     });
   }, [selStart, audioBuffer, pushMarkerHistory]);
 
+  // Clear all markers (undoable with Ctrl+Z / Undo button).
+  const handleClearMarkers = useCallback(() => {
+    setMarkers((prev) => {
+      if (prev.length === 0) return prev;
+      pushMarkerHistory(prev);
+      return [];
+    });
+  }, [pushMarkerHistory]);
+
+  // Delete the marker closest to the selected position (keyboard counterpart of double-click removal).
+  const handleDeleteMarkerAtSelection = useCallback(() => {
+    if (selStart === null || markers.length === 0) return;
+    const tolerance = Math.max(viewDuration * 0.02, 0.005);
+    let best = -1;
+    let bestDist = Infinity;
+    markers.forEach((m, i) => {
+      const d = Math.abs(m.time - selStart);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    if (best < 0 || bestDist > tolerance) return;
+    setMarkers((prev) => { pushMarkerHistory(prev); return prev.filter((_, i) => i !== best).map((m, i) => ({ ...m, label: `${i + 1}` })); });
+  }, [selStart, markers, viewDuration, pushMarkerHistory]);
+
   // Closing discards decoded audio and every marker, so ask first when work exists.
   const requestClose = useCallback(() => {
     if (markers.length > 0 && !window.confirm(t('audioSlicer.closeConfirm', { count: markers.length }))) return;
@@ -499,12 +542,13 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
         case 'm': case 'M': e.preventDefault(); e.stopImmediatePropagation(); handleAddMarker(); break;
         case '+': case '=': e.preventDefault(); e.stopImmediatePropagation(); handleZoomIn(); break;
         case '-': case '_': e.preventDefault(); e.stopImmediatePropagation(); handleZoomOut(); break;
+        case 'Delete': case 'Backspace': e.preventDefault(); e.stopImmediatePropagation(); handleDeleteMarkerAtSelection(); break;
         default: break;
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, audioBuffer, undoMarkers, handlePlay, handleAddMarker, handleZoomIn, handleZoomOut, requestClose]);
+  }, [open, audioBuffer, undoMarkers, handlePlay, handleAddMarker, handleZoomIn, handleZoomOut, handleDeleteMarkerAtSelection, requestClose]);
 
   // Slice and save
   const handleSliceAndSave = useCallback(async () => {
@@ -636,18 +680,27 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
               {isPlaying && <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />}
             </button>
             <div className="w-px h-4 bg-zinc-700" />
-            <button onClick={handleZoomIn} className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">
+            <button onClick={handleZoomIn} aria-label={t('audioSlicer.zoomInLabel')} title={t('audioSlicer.zoomInLabel')} className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
-            <button onClick={handleZoomOut} className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">
+            <button onClick={handleZoomOut} aria-label={t('audioSlicer.zoomOutLabel')} title={t('audioSlicer.zoomOutLabel')} className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
             <div className="w-px h-4 bg-zinc-700" />
             <button onClick={handleAddMarker} disabled={selStart === null} className="px-2 py-1.5 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 rounded text-zinc-300">
               {t('audioSlicer.addMarkerButton')}
             </button>
-            <button onClick={() => setMarkers([])} className="px-2 py-1.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">
+            <button onClick={handleClearMarkers} disabled={markers.length === 0} className="px-2 py-1.5 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 rounded text-zinc-300">
               {t('audioSlicer.clearMarkersButton')}
+            </button>
+            <button
+              onClick={() => { undoMarkers(); }}
+              disabled={historyDepth === 0}
+              title={`${t('audioSlicer.undoButton')} (Ctrl+Z)`}
+              className="flex items-center gap-1 px-2 py-1.5 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 rounded text-zinc-300"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {t('audioSlicer.undoButton')}
             </button>
             <div className="w-px h-4 bg-zinc-700" />
             <button
@@ -679,20 +732,23 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
                   const v = parseInt(e.target.value, 10);
                   if (!isNaN(v) && v >= 0 && v <= 100) setSensitivity(v / 100);
                 }}
+                aria-label={t('audioSlicer.sensitivityInputLabel')}
                 className="w-14 px-1 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded text-zinc-300 font-mono text-center"
               />
               <span className="text-zinc-600">%</span>
             </label>
             {autoSliceMsgType && (
-              <span className={`text-xs px-2 py-1 rounded font-medium ${autoSliceMsgType === 'warning' ? 'text-yellow-300 bg-yellow-800/60 border border-yellow-600/50 animate-pulse' : 'text-green-400 bg-green-950/40'}`}>
+              <span role="status" className={`text-xs px-2 py-1 rounded font-medium ${autoSliceMsgType === 'warning' ? 'text-yellow-300 bg-yellow-800/60 border border-yellow-600/50 animate-pulse' : 'text-green-400 bg-green-950/40'}`}>
                 {autoSliceMsgType === 'warning' ? t('audioSlicer.autoDetectNoResults') : t('audioSlicer.autoDetectSuccess', { count: autoSliceCount })}
               </span>
             )}
             <div className="flex-1" />
-            <span className="text-zinc-500">{t('audioSlicer.markerCountSummary', { markerCount: markers.length, sliceCount: markers.length + 1 })}</span>
+            <span className="text-zinc-500" aria-live="polite">{t('audioSlicer.markerCountSummary', { markerCount: markers.length, sliceCount: markers.length + 1 })}</span>
             <button
               onClick={handleSliceAndSave}
               disabled={markers.length === 0 || slicing}
+              title={markers.length === 0 ? t('audioSlicer.saveDisabledHint') : undefined}
+              aria-busy={slicing}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded transition-colors"
             >
               <Scissors className="h-3.5 w-3.5" />
@@ -723,6 +779,9 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
               <Scissors className="h-12 w-12 mx-auto mb-3 opacity-30" />
               <p>{t('audioSlicer.emptyTitle')}</p>
               <p className="text-xs mt-1">{t('audioSlicer.emptyFormats')}</p>
+              {loadError && (
+                <p role="alert" className="text-xs mt-3 text-red-400">{t('audioSlicer.loadFailed', { message: loadError })}</p>
+              )}
             </div>
           </div>
         )}
@@ -731,6 +790,7 @@ export function AudioSlicer({ open, onClose, bmsFilePath, usedWavIds, base62 = f
       {/* Info bar */}
       {audioBuffer && (
         <div className="flex items-center gap-4 px-4 py-1.5 border-t border-zinc-800 text-xs text-zinc-500 shrink-0">
+          <span className="text-zinc-600 truncate min-w-0" data-testid="slicer-shortcuts">{t('audioSlicer.shortcutsHint')}</span>
           <span>{t('audioSlicer.infoLength')}: {audioBuffer.duration.toFixed(2)}s</span>
           <span>{t('audioSlicer.infoSampleRate')}: {audioBuffer.sampleRate}Hz</span>
           <span>{t('audioSlicer.infoChannels')}: {audioBuffer.numberOfChannels}</span>

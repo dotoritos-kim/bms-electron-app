@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 This file is automatically maintained by [release-please](https://github.com/googleapis/release-please) based on [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.9.0](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.8.3...v0.9.0) (2026-12-03)
+
+
+### Features
+
+* **editor:** make the keysound slicer and pattern library easier to use ([#42](https://github.com/dotoritos-kim/bms-electron-app/issues/42)) ([f95322c](https://github.com/dotoritos-kim/bms-electron-app/commit/f95322c99c2f50a7aa994b2fcf756072fa9f212b))
+
 ## [0.8.3](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.8.2...v0.8.3) (2026-11-24)
 
 

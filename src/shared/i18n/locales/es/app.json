@@ -3,13 +3,13 @@
     "addMarkerButton": "Agregar marcador",
     "autoDetectButton": "Detectar automáticamente",
     "autoDetectNoResults": "No se detectaron inicios. Intente subir el control de sensibilidad.",
-    "autoDetectSuccess_one": "{{count}} segmento detectado.",
     "autoDetectSuccess_many": "{{count}} segmentos detectados.",
+    "autoDetectSuccess_one": "{{count}} segmento detectado.",
     "autoDetectSuccess_other": "{{count}} segmentos detectados.",
     "clearMarkersButton": "Borrar marcadores",
     "closeConfirm": "¿Cerrar el cortador? Se perderán {{count}} marcador(es).",
-    "closeConfirm_one": "",
     "closeConfirm_many": "",
+    "closeConfirm_one": "",
     "closeConfirm_other": "",
     "emptyFormats": "Compatible con WAV, MP3, OGG, FLAC",
     "emptyTitle": "Abre un archivo de audio para comenzar",
@@ -18,18 +18,27 @@
     "infoSampleRate": "Frecuencia de muestreo",
     "infoSelection": "Selección",
     "infoView": "Vista",
+    "loadFailed": "Could not open audio: {{message}}",
     "loading": "Cargando...",
     "markerCountSummary": "{{markerCount}} marcadores → {{sliceCount}} fragmentos",
     "openButton": "Abrir audio",
     "playButton": "Reproducir",
     "playSelectionButton": "Reproducir selección",
+    "replaceConfirm": "Open another audio file? {{count}} marker will be lost.",
+    "replaceConfirm_other": "Open another audio file? {{count}} markers will be lost.",
+    "saveDisabledHint": "Add at least one marker to slice.",
     "sensitivityHint": "Más alto = más onsets (Espacio: reproducir, M: marcador, Ctrl+Z: deshacer marcadores, +/-: zoom)",
+    "sensitivityInputLabel": "Sensitivity (%)",
     "sensitivityLabel": "Sensibilidad",
+    "shortcutsHint": "Click: set position · Drag: select range · Double-click: add/remove marker · Drag marker: move · Space: play · M: marker · Delete: remove marker at position · Ctrl+Z: undo · +/- or Ctrl+wheel: zoom",
     "sliceAndSaveButton": "Fragmentar y guardar",
     "slicingButton": "Fragmentando...",
     "stopButton": "Detener",
     "title": "Cortador de audio",
-    "viewportTooltip": "Posición de la vista dentro del audio completo"
+    "undoButton": "Undo",
+    "viewportTooltip": "Posición de la vista dentro del audio completo",
+    "zoomInLabel": "Zoom in (+)",
+    "zoomOutLabel": "Zoom out (-)"
   },
   "dialogs": {
     "autoChart": {
@@ -155,10 +164,25 @@
       "saveDialog": {
         "namePlaceholder": "Nombre del patrón",
         "tagsPlaceholder": "Etiquetas (separadas por comas)",
-        "title": "Guardar patrón"
+        "title": "Guardar patrón",
+        "nameLabel": "Name",
+        "categoryLabel": "Category",
+        "tagsLabel": "Tags",
+        "selectionSummary": "{{notes}} selected notes · {{beats}} beats",
+        "duplicateName": "A pattern with this name already exists"
       },
       "saveSelectionButton": "Guardar notas seleccionadas como patrón",
-      "searchPlaceholder": "Buscar..."
+      "searchPlaceholder": "Buscar...",
+      "noSelection": "Select notes in the editor first to save them as a pattern",
+      "saved": "Saved pattern '{{name}}'",
+      "saveFailed": "Could not save the pattern (storage may be full)",
+      "deleted": "Deleted pattern '{{name}}'",
+      "undo": "Undo",
+      "undoFailed": "Could not undo the deletion",
+      "clearSearch": "Clear search",
+      "deleteAria": "Delete pattern '{{name}}'",
+      "applyAria": "Apply pattern '{{name}}' at the current position",
+      "dismiss": "Dismiss"
     }
   },
   "errors": {

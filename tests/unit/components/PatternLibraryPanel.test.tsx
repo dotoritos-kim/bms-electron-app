@@ -89,6 +89,8 @@ vi.mock('../../../src/renderer/lib/patternTemplates', () => ({
   resolvePatternName: vi.fn((p: PatternTemplate) => p.nameKey),
   resolveCategoryLabel: vi.fn((cat: PatternCategory) => mockCategoryLabels[cat]),
   saveNewPattern: vi.fn(),
+  trySaveNewPattern: vi.fn(),
+  restoreUserPattern: vi.fn(() => true),
   deleteUserPattern: vi.fn(),
 }));
 
@@ -108,7 +110,7 @@ beforeAll(() => {
 });
 
 import { PatternLibraryPanel } from '../../../src/renderer/components/PatternLibraryPanel';
-import { getAllPatterns, deleteUserPattern } from '../../../src/renderer/lib/patternTemplates';
+import { getAllPatterns, deleteUserPattern, trySaveNewPattern, restoreUserPattern } from '../../../src/renderer/lib/patternTemplates';
 
 describe('PatternLibraryPanel', () => {
   let onApplyPattern: ReturnType<typeof vi.fn>;
@@ -292,5 +294,157 @@ describe('PatternLibraryPanel', () => {
     fireEvent.click(deleteButton);
 
     expect(onApplyPattern).not.toHaveBeenCalled();
+  });
+
+  // --- UX improvements ---
+
+  const selection: PatternTemplate = {
+    id: '',
+    nameKey: '',
+    category: 'custom',
+    tags: [],
+    notes: [
+      { beatOffset: 0, columnIndex: 0, noteType: 'playable' },
+      { beatOffset: 1, columnIndex: 1, noteType: 'playable' },
+    ],
+    columnCount: 2,
+    beatLength: 2,
+    isBuiltIn: false,
+  };
+
+  it('tells the user to select notes when saving with no selection', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('선택 노트를 패턴으로 저장'));
+    expect(screen.getByRole('status')).toHaveTextContent('먼저 에디터에서 패턴으로 저장할 노트를 선택하세요');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens a labelled save dialog summarizing the captured selection', () => {
+    onSaveSelection.mockReturnValue(selection);
+    renderPanel();
+    fireEvent.click(screen.getByText('선택 노트를 패턴으로 저장'));
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByTestId('pattern-save-summary')).toHaveTextContent('선택한 노트 2개 · 2비트');
+    expect(screen.getByLabelText('이름')).toHaveFocus();
+    expect(screen.getByLabelText('분류')).toBeInTheDocument();
+    expect(screen.getByLabelText('태그')).toBeInTheDocument();
+  });
+
+  it('saves the selection captured at open time, dedupes tags, and confirms', () => {
+    onSaveSelection.mockReturnValueOnce(selection).mockReturnValue(null);
+    (trySaveNewPattern as ReturnType<typeof vi.fn>).mockReturnValue({ ...selection, id: 'user-new' });
+    renderPanel();
+    fireEvent.click(screen.getByText('선택 노트를 패턴으로 저장'));
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: '  새 패턴 ' } });
+    fireEvent.change(screen.getByLabelText('태그'), { target: { value: 'a, b, a,' } });
+    fireEvent.click(screen.getByText('저장'));
+    expect(trySaveNewPattern).toHaveBeenCalledWith(expect.objectContaining({
+      nameKey: '새 패턴', tags: ['a', 'b'], notes: selection.notes, beatLength: 2, columnCount: 2,
+    }));
+    expect(onSaveSelection).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent("'새 패턴' 패턴을 저장했습니다");
+  });
+
+  it('shows an error and keeps the dialog open when saving fails', () => {
+    onSaveSelection.mockReturnValue(selection);
+    (trySaveNewPattern as ReturnType<typeof vi.fn>).mockReturnValue(null);
+    renderPanel();
+    fireEvent.click(screen.getByText('선택 노트를 패턴으로 저장'));
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByText('저장'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    // Error must be visible inside the modal, not only behind its overlay.
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByRole('alert'));
+    expect(screen.getByRole('alert')).toHaveTextContent('패턴을 저장하지 못했습니다');
+  });
+
+  it('does not leak pattern-row Delete/Space keys to window-level editor shortcuts', () => {
+    const windowKey = vi.fn();
+    window.addEventListener('keydown', windowKey);
+    try {
+      renderPanel();
+      fireEvent.click(screen.getByText('사용자 정의'));
+      fireEvent.keyDown(screen.getByRole('button', { name: "'My Custom' 패턴을 현재 위치에 적용" }), { key: 'Delete' });
+      fireEvent.keyDown(screen.getByRole('button', { name: "'Stairs Up' 패턴을 현재 위치에 적용" }), { key: ' ' });
+      expect(deleteUserPattern).toHaveBeenCalledWith('user-1');
+      expect(windowKey).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', windowKey);
+    }
+  });
+
+  it('warns about duplicate user pattern names', () => {
+    onSaveSelection.mockReturnValue(selection);
+    renderPanel();
+    fireEvent.click(screen.getByText('선택 노트를 패턴으로 저장'));
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: 'my custom' } });
+    expect(screen.getByText('같은 이름의 패턴이 이미 있습니다')).toBeInTheDocument();
+    expect(screen.getByLabelText('이름')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('closes the save dialog with Escape from any field', () => {
+    onSaveSelection.mockReturnValue(selection);
+    renderPanel();
+    fireEvent.click(screen.getByText('선택 노트를 패턴으로 저장'));
+    fireEvent.keyDown(screen.getByLabelText('분류'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers undo after deleting a user pattern', () => {
+    renderPanel();
+    fireEvent.click(screen.getByText('사용자 정의'));
+    fireEvent.click(screen.getByLabelText("'My Custom' 패턴 삭제"));
+    expect(screen.getByRole('status')).toHaveTextContent("'My Custom' 패턴을 삭제했습니다");
+    fireEvent.click(screen.getByText('되돌리기'));
+    expect(restoreUserPattern).toHaveBeenCalledWith(expect.objectContaining({ id: 'user-1' }), 0);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('expands all matching categories while searching', () => {
+    renderPanel();
+    fireEvent.change(screen.getByPlaceholderText('검색...'), { target: { value: 'roll' } });
+    expect(screen.getByText('Roll Pattern')).toBeInTheDocument();
+  });
+
+  it('matches category labels in search', () => {
+    renderPanel();
+    fireEvent.change(screen.getByPlaceholderText('검색...'), { target: { value: '사용자' } });
+    expect(screen.getByText('My Custom')).toBeInTheDocument();
+  });
+
+  it('clears the search with the clear button and with Escape', () => {
+    renderPanel();
+    const input = screen.getByPlaceholderText('검색...');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    fireEvent.click(screen.getByLabelText('검색어 지우기'));
+    expect(input).toHaveValue('');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveValue('');
+  });
+
+  it('applies a pattern from the keyboard with Enter and Space', () => {
+    renderPanel();
+    const row = screen.getByRole('button', { name: "'Stairs Up' 패턴을 현재 위치에 적용" });
+    expect(row).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(row, { key: 'Enter' });
+    fireEvent.keyDown(row, { key: ' ' });
+    expect(onApplyPattern).toHaveBeenCalledTimes(2);
+  });
+
+  it('deletes a focused user pattern with the Delete key, but never built-ins', () => {
+    renderPanel();
+    fireEvent.keyDown(screen.getByRole('button', { name: "'Stairs Up' 패턴을 현재 위치에 적용" }), { key: 'Delete' });
+    expect(deleteUserPattern).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('사용자 정의'));
+    fireEvent.keyDown(screen.getByRole('button', { name: "'My Custom' 패턴을 현재 위치에 적용" }), { key: 'Delete' });
+    expect(deleteUserPattern).toHaveBeenCalledWith('user-1');
+  });
+
+  it('exposes aria-expanded on category headers', () => {
+    renderPanel();
+    expect(screen.getByRole('button', { name: /계단/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^롤/ })).toHaveAttribute('aria-expanded', 'false');
   });
 });

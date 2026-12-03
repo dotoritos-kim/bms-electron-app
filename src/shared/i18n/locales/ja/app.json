@@ -15,18 +15,27 @@
     "infoSampleRate": "サンプルレート",
     "infoSelection": "選択",
     "infoView": "ビュー",
+    "loadFailed": "Could not open audio: {{message}}",
     "loading": "読み込み中...",
     "markerCountSummary": "{{markerCount}}個のマーカー → {{sliceCount}}個のスライス",
     "openButton": "オーディオを開く",
     "playButton": "再生",
     "playSelectionButton": "選択区間を再生",
+    "replaceConfirm": "Open another audio file? {{count}} marker will be lost.",
+    "replaceConfirm_other": "Open another audio file? {{count}} markers will be lost.",
+    "saveDisabledHint": "Add at least one marker to slice.",
     "sensitivityHint": "高いほど多くのオンセットを検出 (Space: 再生, M: マーカー, Ctrl+Z: マーカー取り消し, +/-: ズーム)",
+    "sensitivityInputLabel": "Sensitivity (%)",
     "sensitivityLabel": "感度",
+    "shortcutsHint": "Click: set position · Drag: select range · Double-click: add/remove marker · Drag marker: move · Space: play · M: marker · Delete: remove marker at position · Ctrl+Z: undo · +/- or Ctrl+wheel: zoom",
     "sliceAndSaveButton": "スライス & 保存",
     "slicingButton": "スライス中...",
     "stopButton": "停止",
     "title": "オーディオスライサー",
-    "viewportTooltip": "オーディオ全体における現在のビューポート位置"
+    "undoButton": "Undo",
+    "viewportTooltip": "オーディオ全体における現在のビューポート位置",
+    "zoomInLabel": "Zoom in (+)",
+    "zoomOutLabel": "Zoom out (-)"
   },
   "dialogs": {
     "autoChart": {
@@ -211,10 +220,25 @@
       "saveDialog": {
         "namePlaceholder": "パターン名",
         "tagsPlaceholder": "タグ (カンマ区切り)",
-        "title": "パターン保存"
+        "title": "パターン保存",
+        "nameLabel": "名前",
+        "categoryLabel": "カテゴリ",
+        "tagsLabel": "タグ",
+        "selectionSummary": "選択ノート {{notes}}個 · {{beats}}拍",
+        "duplicateName": "同じ名前のパターンが既にあります"
       },
       "saveSelectionButton": "選択ノーツをパターンとして保存",
-      "searchPlaceholder": "検索..."
+      "searchPlaceholder": "検索...",
+      "noSelection": "先にエディタでパターンとして保存するノートを選択してください",
+      "saved": "パターン「{{name}}」を保存しました",
+      "saveFailed": "パターンを保存できませんでした（保存容量不足の可能性があります）",
+      "deleted": "パターン「{{name}}」を削除しました",
+      "undo": "元に戻す",
+      "undoFailed": "削除を元に戻せませんでした",
+      "clearSearch": "検索をクリア",
+      "deleteAria": "パターン「{{name}}」を削除",
+      "applyAria": "パターン「{{name}}」を現在位置に適用",
+      "dismiss": "閉じる"
     }
   },
   "errors": {

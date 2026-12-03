@@ -7,6 +7,8 @@ import {
   deleteUserPattern,
   resolveCategoryLabel,
   saveUserPatterns,
+  trySaveNewPattern,
+  restoreUserPattern,
 } from '../../../src/renderer/lib/patternTemplates';
 import type { PatternTemplate, PatternCategory } from '../../../src/renderer/lib/patternTemplates';
 
@@ -273,5 +275,36 @@ describe('patternTemplates', () => {
         expect(label.length).toBeGreaterThan(0);
       }
     });
+  });
+});
+
+describe('patternTemplates UX helpers', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('loadUserPatterns ignores corrupted (non-array / malformed) storage', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ a: 1 }));
+    expect(loadUserPatterns()).toEqual([]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([null, { id: 'x' }, { id: 'ok', notes: [] }]));
+    const loaded = loadUserPatterns();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].tags).toEqual([]);
+  });
+
+  it('saveUserPatterns / trySaveNewPattern report storage failure', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(saveUserPatterns([])).toBe(false);
+    expect(trySaveNewPattern({ nameKey: 'n', category: 'custom', tags: [], notes: [], columnCount: 1, beatLength: 1 })).toBeNull();
+    spy.mockRestore();
+    warn.mockRestore();
+    expect(saveUserPatterns([])).toBe(true);
+  });
+
+  it('restoreUserPattern re-inserts a deleted pattern at its original index', () => {
+    const a = trySaveNewPattern({ nameKey: 'a', category: 'custom', tags: [], notes: [], columnCount: 1, beatLength: 1 })!;
+    const b = trySaveNewPattern({ nameKey: 'b', category: 'custom', tags: [], notes: [], columnCount: 1, beatLength: 1 })!;
+    deleteUserPattern(a.id);
+    expect(restoreUserPattern(a, 0)).toBe(true);
+    expect(loadUserPatterns().map((p) => p.id)).toEqual([a.id, b.id]);
   });
 });

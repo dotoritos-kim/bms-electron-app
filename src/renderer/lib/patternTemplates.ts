@@ -340,17 +340,30 @@ export function loadUserPatterns(): PatternTemplate[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    return JSON.parse(raw) as PatternTemplate[];
+    const parsed: unknown = JSON.parse(raw);
+    // Guard against corrupted storage (non-array / malformed entries) so the
+    // panel never crashes on render.
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (p): p is PatternTemplate =>
+        p != null &&
+        typeof p === 'object' &&
+        typeof (p as PatternTemplate).id === 'string' &&
+        Array.isArray((p as PatternTemplate).notes),
+    ).map((p) => ({ ...p, tags: Array.isArray(p.tags) ? p.tags : [] }));
   } catch {
     return [];
   }
 }
 
-export function saveUserPatterns(patterns: PatternTemplate[]): void {
+/** Persist user patterns. Returns false when storage rejected the write. */
+export function saveUserPatterns(patterns: PatternTemplate[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(patterns));
+    return true;
   } catch {
     console.warn('[PatternTemplates] Failed to save — localStorage may be full');
+    return false;
   }
 }
 
@@ -372,6 +385,31 @@ export function saveNewPattern(pattern: Omit<PatternTemplate, 'id' | 'isBuiltIn'
   userPatterns.push(newPattern);
   saveUserPatterns(userPatterns);
   return newPattern;
+}
+
+/**
+ * Like saveNewPattern, but returns null when the pattern could not be
+ * persisted (e.g. storage full) so the UI can report the failure.
+ */
+export function trySaveNewPattern(
+  pattern: Omit<PatternTemplate, 'id' | 'isBuiltIn'>,
+): PatternTemplate | null {
+  const newPattern: PatternTemplate = {
+    ...pattern,
+    id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    isBuiltIn: false,
+  };
+  return saveUserPatterns([...loadUserPatterns(), newPattern]) ? newPattern : null;
+}
+
+/** Re-insert a previously deleted user pattern (undo). Returns success. */
+export function restoreUserPattern(pattern: PatternTemplate, index?: number): boolean {
+  const userPatterns = loadUserPatterns().filter((p) => p.id !== pattern.id);
+  const at = index === undefined
+    ? userPatterns.length
+    : Math.max(0, Math.min(index, userPatterns.length));
+  userPatterns.splice(at, 0, { ...pattern, isBuiltIn: false });
+  return saveUserPatterns(userPatterns);
 }
 
 export function deleteUserPattern(id: string): void {

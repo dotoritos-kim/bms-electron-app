@@ -16,18 +16,27 @@
     "infoSampleRate": "Sample rate",
     "infoSelection": "Selection",
     "infoView": "View",
+    "loadFailed": "Could not open audio: {{message}}",
     "loading": "Loading...",
     "markerCountSummary": "{{markerCount}} markers → {{sliceCount}} slices",
     "openButton": "Open audio",
     "playButton": "Play",
     "playSelectionButton": "Play selection",
+    "replaceConfirm": "Open another audio file? {{count}} marker will be lost.",
+    "replaceConfirm_other": "Open another audio file? {{count}} markers will be lost.",
+    "saveDisabledHint": "Add at least one marker to slice.",
     "sensitivityHint": "Higher = more onsets detected (Space: play, M: marker, Ctrl+Z: undo markers, +/-: zoom)",
+    "sensitivityInputLabel": "Sensitivity (%)",
     "sensitivityLabel": "Sensitivity",
+    "shortcutsHint": "Click: set position · Drag: select range · Double-click: add/remove marker · Drag marker: move · Space: play · M: marker · Delete: remove marker at position · Ctrl+Z: undo · +/- or Ctrl+wheel: zoom",
     "sliceAndSaveButton": "Slice & Save",
     "slicingButton": "Slicing...",
     "stopButton": "Stop",
     "title": "Audio Slicer",
-    "viewportTooltip": "Viewport position within the full audio"
+    "undoButton": "Undo",
+    "viewportTooltip": "Viewport position within the full audio",
+    "zoomInLabel": "Zoom in (+)",
+    "zoomOutLabel": "Zoom out (-)"
   },
   "dialogs": {
     "autoChart": {
@@ -218,10 +227,25 @@
       "saveDialog": {
         "namePlaceholder": "Pattern name",
         "tagsPlaceholder": "Tags (comma-separated)",
-        "title": "Save Pattern"
+        "title": "Save Pattern",
+        "nameLabel": "Name",
+        "categoryLabel": "Category",
+        "tagsLabel": "Tags",
+        "selectionSummary": "{{notes}} selected notes · {{beats}} beats",
+        "duplicateName": "A pattern with this name already exists"
       },
       "saveSelectionButton": "Save selected notes as pattern",
-      "searchPlaceholder": "Search..."
+      "searchPlaceholder": "Search...",
+      "noSelection": "Select notes in the editor first to save them as a pattern",
+      "saved": "Saved pattern '{{name}}'",
+      "saveFailed": "Could not save the pattern (storage may be full)",
+      "deleted": "Deleted pattern '{{name}}'",
+      "undo": "Undo",
+      "undoFailed": "Could not undo the deletion",
+      "clearSearch": "Clear search",
+      "deleteAria": "Delete pattern '{{name}}'",
+      "applyAria": "Apply pattern '{{name}}' at the current position",
+      "dismiss": "Dismiss"
     }
   },
   "errors": {

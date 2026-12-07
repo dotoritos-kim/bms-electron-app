@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 This file is automatically maintained by [release-please](https://github.com/googleapis/release-please) based on [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.9.1](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.9.0...v0.9.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **editor:** snap every editing gesture to the drawn grid ([#44](https://github.com/dotoritos-kim/bms-electron-app/issues/44)) ([999a547](https://github.com/dotoritos-kim/bms-electron-app/commit/999a5476539ac662e4dc13673148af9cd7ef5d6a))
+
 ## [0.9.0](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.8.3...v0.9.0) (2026-12-03)
 
 

@@ -1,4 +1,5 @@
 import type { NoteType } from '@rhythm-archive/bms-core';
+import { snapBeatToMeasureGrid, gridStepAt, nextGridLineAfter } from '@rhythm-archive/bms-editor';
 
 export interface AutoChartOptions {
   /** Target difficulty 1-12 */
@@ -23,6 +24,10 @@ export interface AutoChartOptions {
   scratchColumnIndex?: number | null;
   /** Audio start offset in seconds: onset time minus this is beat 0. */
   audioOffsetSec?: number;
+  /** #xxx02 measure lengths, so quantized notes land on the grid the editor draws */
+  timeSignatures?: Map<number, number>;
+  /** Per-measure grid divisions (editor overrides) */
+  gridSnapOverrides?: Map<number, number>;
 }
 
 /** Small deterministic PRNG (mulberry32) so a seed reproduces a generation. */
@@ -74,14 +79,16 @@ export function generateChartFromOnsets(
     ? options.scratchColumnIndex : null;
   const scratchChance = scratchCol === null ? 0 : Math.min(0.25, 0.05 + difficulty * 0.012);
   const audioOffset = options.audioOffsetSec ?? 0;
-  const gridStep = 4 / gridSnap;
-  // Tick-based snap helper (960 ticks/beat, no floating point drift)
-  const TICKS_PER_BEAT = 960;
-  const gridTicks = Math.round(TICKS_PER_BEAT * 4 / gridSnap);
-  const snapBeat = (b: number) => {
-    const tick = Math.round(b * TICKS_PER_BEAT);
-    return Math.round(tick / gridTicks) * gridTicks / TICKS_PER_BEAT;
+  // Snap on the grid the editor draws: each measure divided from its own
+  // start (time signatures, per-measure divisions), not 4/gridSnap from beat 0
+  const { timeSignatures, gridSnapOverrides } = options;
+  const snapBeat = (b: number) => snapBeatToMeasureGrid(b, gridSnap, timeSignatures, gridSnapOverrides);
+  const stepsAfter = (b: number, steps: number) => {
+    let e = b;
+    for (let i = 0; i < steps; i++) e = nextGridLineAfter(e, gridSnap, timeSignatures, gridSnapOverrides);
+    return e;
   };
+  const stepBefore = (b: number) => gridStepAt(Math.max(0, b - 1e-6), gridSnap, timeSignatures, gridSnapOverrides);
 
   // Convert times to beats (relative to the audio offset; onsets before it are dropped)
   let onsetBeats = onsetTimes.map((t) => ((t - audioOffset) * bpm) / 60).filter((b) => b >= 0);
@@ -125,7 +132,7 @@ export function generateChartFromOnsets(
 
     // Determine if long note
     const isLN = rng() < lnRatio;
-    const endBeat = isLN ? beat + gridStep * (1 + Math.floor(rng() * 3)) : undefined;
+    const endBeat = isLN ? stepsAfter(beat, 1 + Math.floor(rng() * 3)) : undefined;
 
     notes.push({
       beat,
@@ -161,9 +168,9 @@ export function generateChartFromOnsets(
     const n = notes[i];
     if (n.endBeat !== undefined) {
       const next = nextBeatInColumn.get(n.columnIndex);
-      if (next !== undefined && n.endBeat > next - gridStep) {
-        const capped = next - gridStep;
-        if (capped - n.beat >= gridStep) n.endBeat = capped;
+      if (next !== undefined && n.endBeat > next - stepBefore(next)) {
+        const capped = next - stepBefore(next);
+        if (capped > n.beat + 1e-9 && capped >= stepsAfter(n.beat, 1) - 1e-9) n.endBeat = capped;
         else delete n.endBeat;
       }
     }

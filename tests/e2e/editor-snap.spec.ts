@@ -16,8 +16,8 @@ const FIXTURES = resolve(__dirname, 'fixtures');
 const CHART = resolve(FIXTURES, 'test-snap-grid.bms');
 const DIVISIONS = 16;
 
-async function openSnapChart(window: Page) {
-  await window.evaluate(([p, d]) => { (window as any).__DEV_OPEN_FILE__(p, 'test-snap-grid.bms', d); }, [CHART, FIXTURES]);
+async function openSnapChart(window: Page, name = 'test-snap-grid.bms') {
+  await window.evaluate(([p, n, d]) => { (window as any).__DEV_OPEN_FILE__(p, n, d); }, [resolve(FIXTURES, name), name, FIXTURES]);
   await window.evaluate(() => { (window as any).__DEV_NAVIGATE__('editor'); });
   // The file load lands late and would wipe early edits
   await window.waitForTimeout(7000);
@@ -350,5 +350,162 @@ test.describe('Editor grid snap', () => {
     const again = await lockLineY(window, 2);
     expect(again).not.toBeNull();
     expect(Math.abs(again! - line!)).toBeLessThan(1.5);
+  });
+});
+
+/** Toolbar grid select: divisions per 4/4 measure (16 = 1/4 beat, 64 = 1/16 beat). */
+async function setGrid(window: Page, divisions: number) {
+  await window.locator('select').first().selectOption(String(divisions));
+  await window.waitForTimeout(200);
+}
+
+/**
+ * Beat ↔ screen y in key lane k, measured on the canvas: the lock line at the
+ * very bottom is beat 0, and sweeping 1px at a time up to the next lock line
+ * gives one grid step (`stepBeats` beats at the current grid in measure 0).
+ */
+async function beatAxis(window: Page, k: number, stepBeats: number) {
+  const box = await canvasBox(window);
+  const x = keyLaneX(box, k);
+  // beat 0: the first lock line found moving up from the canvas bottom
+  let beat0Y: number | null = null;
+  for (let dy = 1; dy <= 30 && beat0Y === null; dy += 2) {
+    await window.mouse.move(x, box.y + box.height - dy);
+    await window.waitForTimeout(60);
+    beat0Y = await lockLineY(window, k);
+  }
+  expect(beat0Y, 'lock line at beat 0').not.toBeNull();
+  // one grid step: sweep 1px at a time until the lock line jumps
+  let next: number | null = beat0Y;
+  for (let dy = 1; dy <= 80 && next !== null && Math.abs(next - beat0Y!) < 1.5; dy++) {
+    await window.mouse.move(x, beat0Y! - dy);
+    await window.waitForTimeout(30);
+    next = await lockLineY(window, k);
+  }
+  expect(next).not.toBeNull();
+  const stepPx = Math.abs(beat0Y! - next!);
+  // The beat-0 lock line sits on the canvas edge and is partly clipped, so
+  // its measured centre is off. Read a clean line two steps up and count
+  // whole steps down to the grid line nearest the canvas bottom (beat 0 is
+  // drawn just above the edge).
+  await window.mouse.move(x, beat0Y! - 2 * stepPx);
+  await window.waitForTimeout(150);
+  const clean = await lockLineY(window, k);
+  expect(clean).not.toBeNull();
+  beat0Y = clean! + Math.round((box.y + box.height - 2 - clean!) / stepPx) * stepPx;
+  let pxPerBeat = stepPx / stepBeats;
+  // refine on lines further away (beat 1, then beat 2): small errors per step
+  // would add up over several beats
+  // (beats on this grid: whole multiples of the step)
+  for (const beat of [Math.round(1 / stepBeats) * stepBeats, Math.round(2 / stepBeats) * stepBeats]) {
+    await window.mouse.move(x, beat0Y! - beat * pxPerBeat);
+    await window.waitForTimeout(150);
+    const line = await lockLineY(window, k);
+    if (line !== null) pxPerBeat = (beat0Y! - line) / beat;
+  }
+  return { x, y: (beat: number) => beat0Y! - beat * pxPerBeat, pxPerBeat };
+}
+
+interface SavedLongNote { measure: number; start: number; end: number; length: number }
+
+/** Long notes in the saved file (#LNTYPE 1 channels 5x/6x: start, end pairs). */
+function savedLongNotes(path: string): SavedLongNote[] {
+  const out: SavedLongNote[] = [];
+  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
+    const m = /^#(\d{3})([56][1-9]):([0-9A-Za-z]+)\s*$/.exec(line);
+    if (!m) continue;
+    const idx = (m[3].match(/../g) ?? []).map((p, i) => (p !== '00' ? i : -1)).filter((i) => i >= 0);
+    const len = m[3].length / 2;
+    for (let i = 0; i + 1 < idx.length; i += 2) out.push({ measure: +m[1], start: idx[i], end: idx[i + 1], length: len });
+  }
+  return out;
+}
+
+test.describe('Editor grid snap — editing gestures', () => {
+  test('dragging a note by its body into a 3/4 measure lands on that measure\'s grid, with a lock line while dragging', async ({ window }) => {
+    await openSnapChart(window);
+    const axis = await beatAxis(window, 2, 0.25); // grid 16 → 1/4 beat
+    await setGrid(window, 64); // 1/16 beat: the note body spans several grid steps
+    // place a note at beat 1
+    await window.mouse.move(axis.x, axis.y(1));
+    await window.mouse.click(axis.x, axis.y(1));
+    await window.waitForTimeout(200);
+    await window.keyboard.press('v');
+    await window.waitForTimeout(200);
+    // press on the note body, above its line (snaps a few grid steps above the note)
+    const pressY = axis.y(1) - 5;
+    await window.mouse.move(axis.x, pressY);
+    await window.mouse.down();
+    // measure #001 is 3/4 (beats 4-7): 3/64-beat steps from beat 4
+    const targetY = axis.y(4 + 10 * (3 / 64)) - 5;
+    await window.mouse.move(axis.x, targetY, { steps: 25 });
+    await window.waitForTimeout(250);
+    expect(await lockLineY(window, 2), 'lock line while dragging').not.toBeNull();
+    await window.mouse.up();
+    await window.waitForTimeout(300);
+    await save(window);
+    const notes = savedNotes();
+    expect(notes).toHaveLength(1);
+    expect(notes[0].measure).toBe(1);
+    expect((notes[0].index * 64) % notes[0].length, `index ${notes[0].index}/${notes[0].length}`).toBe(0);
+  });
+
+  test('a long note drawn one grid step long stays one step long (1/8 beat), with a lock line on its end', async ({ window }) => {
+    await openSnapChart(window);
+    const axis = await beatAxis(window, 3, 0.25);
+    await setGrid(window, 32); // 1/8 beat
+    await window.getByText('Long Note', { exact: true }).click();
+    await window.waitForTimeout(200);
+    await window.mouse.move(axis.x, axis.y(1) - 1);
+    await window.mouse.down();
+    await window.mouse.move(axis.x, axis.y(1.125) - 1, { steps: 8 });
+    await window.waitForTimeout(250);
+    const lock = await lockLineY(window, 3);
+    // shown on the end (its exact length is checked in the saved file below;
+    // on small CI windows a beat is ~23px, too coarse to compare positions)
+    expect(lock, 'lock line on the long note end').not.toBeNull();
+    await window.mouse.up();
+    await window.waitForTimeout(300);
+    await save(window);
+    const lns = savedLongNotes(CHART);
+    expect(lns, readFileSync(CHART, 'utf8')).toHaveLength(1);
+    const ln = lns[0];
+    // one 1/32-measure step
+    expect(((ln.end - ln.start) * 32) / ln.length).toBe(1);
+  });
+
+  test('a BPM change after a 3/4 measure is drawn where it is (beat 5, not beat 6)', async ({ window }) => {
+    await openSnapChart(window, 'test-snap-bpm.bms');
+    // measure #000 is 3/4: grid 16 → 3/16-beat steps
+    const axis = await beatAxis(window, 4, 3 / 16);
+    const box = await canvasBox(window);
+    const png = (await window.locator('canvas').first().screenshot()).toString('base64');
+    const rows: number[] = await window.evaluate(async ({ data, cx, cssW }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const scale = img.width / cssW;
+      const { data: px } = ctx.getImageData(0, 0, c.width, c.height);
+      const X = Math.round(cx * scale);
+      const out: number[] = [];
+      for (let y = 0; y < c.height; y++) {
+        const i = (y * c.width + X) * 4;
+        // BPM marker orange (#ff6600)
+        // thin line blends with the lane: orange = red clearly above green and blue
+        if (px[i] > 110 && px[i] > px[i + 1] * 1.4 && px[i] > px[i + 2] * 1.6) out.push(y / scale);
+      }
+      return out;
+    }, { data: png, cx: axis.x - box.x, cssW: box.width });
+    expect(rows.length, 'BPM marker visible').toBeGreaterThan(0);
+    const markerY = box.y + (rows[0] + rows[rows.length - 1]) / 2;
+    const msg = `marker at ${markerY}, beat 5 at ${axis.y(5)}, beat 6 at ${axis.y(6)}`;
+    // near beat 5; the old measure*4 formula drew it a whole beat later.
+    // Tolerances in beats so small CI windows (~23px per beat) pass too.
+    expect(Math.abs(markerY - axis.y(5)), msg).toBeLessThan(axis.pxPerBeat * 0.3);
+    expect(Math.abs(markerY - axis.y(6)), msg).toBeGreaterThan(axis.pxPerBeat * 0.7);
   });
 });

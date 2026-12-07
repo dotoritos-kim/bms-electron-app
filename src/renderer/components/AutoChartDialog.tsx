@@ -27,6 +27,9 @@ interface AutoChartDialogProps {
   currentBeat: number;
   /** Grid snap value */
   gridSnap: number;
+  /** #xxx02 measure lengths and per-measure grid divisions (snap like the editor grid) */
+  timeSignatures?: Map<number, number>;
+  gridSnapOverrides?: Map<number, number>;
   /** Apply generated notes */
   onApplyNotes: (notes: GeneratedNote[]) => void;
 }
@@ -42,6 +45,8 @@ export function AutoChartDialog({
   bpm,
   currentBeat,
   gridSnap,
+  timeSignatures,
+  gridSnapOverrides,
   onApplyNotes,
 }: AutoChartDialogProps) {
   const { t } = useTranslation(['app', 'common']);
@@ -114,12 +119,14 @@ export function AutoChartDialog({
       keyColumnIndices,
       scratchColumnIndex,
       audioOffsetSec: audioOffsetMs / 1000,
+      timeSignatures,
+      gridSnapOverrides,
     };
 
     const generated = generateChartFromOnsets(onsetTimes, bpm, options);
     setPreview(generated);
     setGenerateAttempted(true);
-  }, [audioBuffer, difficulty, columnCount, useScratch, lnRatio, quantize, gridSnap, bpm, seed, keyColumnIndices, scratchColumnIndex, audioOffsetMs]);
+  }, [audioBuffer, difficulty, columnCount, useScratch, lnRatio, quantize, gridSnap, bpm, seed, keyColumnIndices, scratchColumnIndex, audioOffsetMs, timeSignatures, gridSnapOverrides]);
 
   // New seed → different but reproducible result
   const handleReseed = useCallback(() => {

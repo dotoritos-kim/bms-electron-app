@@ -14,7 +14,7 @@ import { isKeyLane } from '../lib/autoChart';
 import type { GeneratedNote } from '../lib/autoChart';
 import { playedLanes } from '../lib/keyModeLanes';
 import type { EditorTool, SelectedNoteType, GridSnap, KeyMode } from '@rhythm-archive/bms-editor';
-import { getLaneIds, snapBeatToMeasureGrid, gridStepAt } from '@rhythm-archive/bms-editor';
+import { getLaneIds, snapBeatToMeasureGrid, gridStepAt, minLongNoteEnd } from '@rhythm-archive/bms-editor';
 import type { PatternTemplate, PatternNote } from '../lib/patternTemplates';
 import { createBeatConverter, beatToMF44 } from '../lib/beatConverter';
 import type { BeatConverter, MeasureFraction } from '../lib/beatConverter';
@@ -877,16 +877,22 @@ function shiftMeasureObjects(chart: EditableBMSChart | null, atMeasure: number, 
  * BMS cannot hold a long-note end and the next head on one slot. Returns the
  * allowed end beat, or null when there is no room past the head.
  */
-function limitLongNoteEnd(notes: EditableBMSNote[], note: EditableBMSNote, endBeat: number, gridSnap: number): number | null {
+function limitLongNoteEnd(
+  notes: EditableBMSNote[], note: EditableBMSNote, endBeat: number,
+  gridSnap: number, timeSignatures?: Map<number, number>, gridSnapOverrides?: Map<number, number>,
+): number | null {
   if (note.column === undefined || note.noteType === 'bgm') return endBeat;
-  const gridTicks = Math.max(1, Math.round(TICKS_PER_BEAT * 4 / gridSnap));
   let next: number | undefined;
   for (const other of notes) {
     if (other.id === note.id || other.column !== note.column || other.noteType === 'bgm') continue;
     if (other.tick > note.tick && (next === undefined || other.tick < next)) next = other.tick;
   }
   if (next === undefined) return endBeat;
-  const limitTick = next - gridTicks;
+  // One step of the grid drawn just before the next note (its own measure's
+  // division), not a fixed 4/gridSnap step counted from beat 0.
+  const nextBeat = tickToBeat(next);
+  const step = gridStepAt(Math.max(0, nextBeat - 1e-6), gridSnap, timeSignatures, gridSnapOverrides);
+  const limitTick = next - Math.max(1, beatToTick(step));
   if (Math.round(endBeat * TICKS_PER_BEAT) <= limitTick) return endBeat;
   return limitTick > note.tick ? tickToBeat(limitTick) : null;
 }
@@ -1194,7 +1200,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           updated.fraction = synced.fraction;
         }
         if (updates.endBeat !== undefined) {
-          const limited = limitLongNoteEnd(s.notes, n, updates.endBeat, s.gridSnap);
+          const limited = limitLongNoteEnd(s.notes, n, updates.endBeat, s.gridSnap, s.timeSignatures, s.gridSnapOverrides);
           if (limited === null) return n; // no room before the next note in this lane
           Object.assign(updated, syncEndFromBeat(limited, converter));
         } else if ('endBeat' in updates) {
@@ -1388,8 +1394,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const targets = s.notes.filter((n) => s.selectedNotes.has(n.id) && canBeLongNote(n)
       && n.endTick === undefined && n.endBeat === undefined && !isNoteLocked(s.layerConfig, n));
     if (targets.length === 0) return 0;
-    const gridTicks = Math.max(1, Math.round(TICKS_PER_BEAT * 4 / s.gridSnap));
-    const lengthTicks = Math.max(gridTicks, beatToTick(s.minLnLength));
     // Note heads per lane, ascending, so a new long note never runs into the next note
     const headsByColumn = new Map<string, number[]>();
     for (const n of s.notes) {
@@ -1402,7 +1406,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const endTicks = new Map<string, number>();
     for (const n of targets) {
       const next = headsByColumn.get(n.column!)?.find((t) => t > n.tick);
-      const endTick = next === undefined ? n.tick + lengthTicks : Math.min(n.tick + lengthTicks, next - gridTicks);
+      // End on the drawn grid: one step of the head's measure grid (time
+      // signature and per-measure division aware), at least minLnLength
+      const wanted = beatToTick(minLongNoteEnd(n.beat, s.gridSnap, s.timeSignatures, s.gridSnapOverrides, s.minLnLength));
+      const limit = next === undefined ? Infinity
+        : next - Math.max(1, beatToTick(gridStepAt(Math.max(0, tickToBeat(next) - 1e-6), s.gridSnap, s.timeSignatures, s.gridSnapOverrides)));
+      const endTick = Math.min(wanted, limit);
       if (endTick > n.tick) endTicks.set(n.id, endTick);
     }
     if (endTicks.size === 0) return 0;
@@ -1739,7 +1748,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     // Offsets from the exact positions, so a pasted septuplet stays one
     const starts = s.clipboard.map((n) => noteStartBeat(n, converter));
     const minBeat = starts.reduce((m, b) => Math.min(m, b), Infinity);
-    const offset = Math.max(-minBeat, s.currentBeat - minBeat);
+    // Paste at the grid line under the cursor: a cursor left between lines
+    // (after playback or a seek) shifted the whole block off the grid
+    const anchor = s.snapEnabled
+      ? snapBeatToMeasureGrid(s.currentBeat, s.gridSnap, s.timeSignatures, s.gridSnapOverrides)
+      : s.currentBeat;
+    const offset = Math.max(-minBeat, anchor - minBeat);
     const newIndex = new Map(s._noteIndex);
     let nextId = s.nextNoteId;
     const pasted = settleBgm(s.notes, s.clipboard.map((n, i) => {
@@ -1773,7 +1787,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     // Offsets from the exact positions, so a pasted septuplet stays one
     const starts = s.clipboard.map((n) => noteStartBeat(n, converter));
     const minBeat = starts.reduce((m, b) => Math.min(m, b), Infinity);
-    const offset = Math.max(-minBeat, s.currentBeat - minBeat);
+    // Paste at the grid line under the cursor: a cursor left between lines
+    // (after playback or a seek) shifted the whole block off the grid
+    const anchor = s.snapEnabled
+      ? snapBeatToMeasureGrid(s.currentBeat, s.gridSnap, s.timeSignatures, s.gridSnapOverrides)
+      : s.currentBeat;
+    const offset = Math.max(-minBeat, anchor - minBeat);
     let nextId = s.nextNoteId;
     let droppedCount = 0;
 

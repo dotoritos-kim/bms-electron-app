@@ -2313,6 +2313,7 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
                 wavDefinitions={wavDefinitions}
                 bpmChanges={bpmChangesWithBeat}
                 stopEvents={stopEventsWithBeat}
+                timeSignatures={timeSignatures}
                 initialBpm={editedBaseBpm}
                 gridSnap={gridSnap}
                 currentKeysound={currentKeysound}
@@ -2912,6 +2913,8 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
           bpm={editedBaseBpm}
           currentBeat={useEditorStore.getState().currentBeat}
           gridSnap={gridSnap}
+          timeSignatures={timeSignatures}
+          gridSnapOverrides={gridSnapOverrides}
           onApplyNotes={(allGenerated: GeneratedNote[]) => {
             // Playable notes take over the BGM/invisible keysound at their beat; the store skips
             // notes with nothing sounding (a keysound-less note cannot be saved).

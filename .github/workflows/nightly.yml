@@ -43,9 +43,10 @@ jobs:
         with:
           path: .stryker-tmp
           key: stryker-${{ runner.os }}-${{ strategy.job-index }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts', 'tests/**/*.tsx') }}
+          # Only this target's own cache: falling back to another job's cache mixed
+          # other files into this job's score.
           restore-keys: |
             stryker-${{ runner.os }}-${{ strategy.job-index }}-
-            stryker-${{ runner.os }}-
 
       - run: npx stryker run --mutate "${{ matrix.target }}"
 

@@ -405,7 +405,19 @@ async function beatAxis(window: Page, k: number, stepBeats: number) {
     const line = await lockLineY(window, k);
     if (line !== null) pxPerBeat = (beat0Y! - line) / beat;
   }
-  return { x, y: (beat: number) => beat0Y! - beat * pxPerBeat, pxPerBeat };
+  return { x, y: (beat: number) => beat0Y! - beat * pxPerBeat, pxPerBeat, lineY };
+}
+
+/**
+ * The same axis after the canvas changed size. A narrow window wraps the
+ * toolbar, and switching tools (A → V) drops the note-type row, so the canvas
+ * grows at the top. Beat 0 stays on the judgment line, 20% up from the bottom,
+ * so every beat moves by however much that line moved.
+ */
+async function followJudgmentLine(window: Page, axis: Awaited<ReturnType<typeof beatAxis>>) {
+  const box = await canvasBox(window);
+  const shift = box.y + box.height * 0.8 - axis.lineY;
+  return { ...axis, y: (beat: number) => axis.y(beat) + shift, lineY: axis.lineY + shift };
 }
 
 interface SavedLongNote { measure: number; start: number; end: number; length: number }
@@ -426,7 +438,7 @@ function savedLongNotes(path: string): SavedLongNote[] {
 test.describe('Editor grid snap — editing gestures', () => {
   test('dragging a note by its body into a 3/4 measure lands on that measure\'s grid, with a lock line while dragging', async ({ window }) => {
     await openSnapChart(window);
-    const axis = await beatAxis(window, 2, 0.25); // grid 16 → 1/4 beat
+    let axis = await beatAxis(window, 2, 0.25); // grid 16 → 1/4 beat
     await setGrid(window, 64); // 1/16 beat: the note body spans several grid steps
     // place a note at beat 1
     await window.mouse.move(axis.x, axis.y(1));
@@ -434,6 +446,7 @@ test.describe('Editor grid snap — editing gestures', () => {
     await window.waitForTimeout(200);
     await window.keyboard.press('v');
     await window.waitForTimeout(200);
+    axis = await followJudgmentLine(window, axis);
     // press on the note body, above its line (snaps a few grid steps above the note)
     const pressY = axis.y(1) - 5;
     await window.mouse.move(axis.x, pressY);
@@ -446,7 +459,7 @@ test.describe('Editor grid snap — editing gestures', () => {
     if (dragLine === null) {
       // Kept in test-results (uploaded by CI) to see the canvas on a small CI screen
       const box = await canvasBox(window);
-      console.log('drag geometry', JSON.stringify({ box, pressY, targetY, pxPerBeat: axis.pxPerBeat, beat0: axis.y(0) }));
+      console.log('drag geometry', JSON.stringify({ box, pressY, targetY, pxPerBeat: axis.pxPerBeat, beat0: axis.y(0), lineY: axis.lineY }));
       await window.screenshot({ path: test.info().outputPath('drag-no-lock-line.png') });
     }
     expect(dragLine, 'lock line while dragging').not.toBeNull();

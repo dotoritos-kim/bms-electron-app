@@ -322,5 +322,51 @@
     "measures": "마디",
     "nps": "NPS",
     "playable": "일반 노트"
+  },
+  "keysoundCheck": {
+    "menuLabel": "키음 배치 검사",
+    "title": "키음 배치 검사",
+    "description": "원본 BMS(보통 BGM만 있는 BLANK)와 지금 차트를 비교해 위치가 어긋나거나 빠진 키음, 새로 생긴 키음을 찾습니다. 레인은 보지 않고 위치와 소리만 비교합니다.",
+    "openBase": "원본 파일 열기",
+    "recheck": "다시 검사",
+    "noBase": "원본 파일을 고르세요",
+    "matchByFile": "WAV 번호가 달라도 같은 파일이면 같은 키음으로 보기",
+    "noChart": "비교할 차트가 없습니다",
+    "compareFailed": "비교 실패: {{message}}",
+    "loadFailed": "원본 파일을 읽지 못했습니다: {{message}}",
+    "base": "원본",
+    "current": "현재",
+    "maxResolution": "최대 분해능 {{division}}",
+    "offGrid": "1/192 격자 밖 {{count}}개",
+    "offGrid_other": "1/192 격자 밖 {{count}}개",
+    "bmseWarning": "1/192보다 촘촘한 위치가 있어 BMSE로 열면 어긋납니다. 노트를 선택하고 Q(양자화)로 격자에 맞추세요.",
+    "objectCounts": "키음 오브젝트: 원본 {{base}}개, 현재 {{current}}개",
+    "allGood": "어긋나거나 빠진 키음이 없습니다.",
+    "jump": "이동",
+    "close": "닫기",
+    "truncated": "{{total}}개 중 {{shown}}개만 표시",
+    "filter": {
+      "all": "전체 ({{count}})",
+      "misaligned": "어긋남 ({{count}})",
+      "soundChanged": "소리 바뀜 ({{count}})",
+      "missing": "빠짐 ({{count}})",
+      "added": "추가됨 ({{count}})"
+    },
+    "status": {
+      "misaligned": "어긋남",
+      "soundChanged": "소리 바뀜",
+      "missing": "빠짐",
+      "added": "추가됨"
+    },
+    "col": {
+      "status": "상태",
+      "measure": "마디",
+      "lane": "채널",
+      "keysound": "키음",
+      "movedTo": "현재 위치"
+    },
+    "soundChangedHint": "{{count}}개는 같은 자리에 같은 번호가 있지만 그 번호가 다른 WAV 파일을 가리킵니다. #WAV 번호가 바뀌었거나 #BASE 62 대소문자가 섞였을 수 있습니다.",
+    "soundChangedHint_other": "{{count}}개는 같은 자리에 같은 번호가 있지만 그 번호가 다른 WAV 파일을 가리킵니다. #WAV 번호가 바뀌었거나 #BASE 62 대소문자가 섞였을 수 있습니다.",
+    "baseCaseFolded": "원본 파일이 #BASE 62 대소문자를 합친 것으로 보입니다(소문자 WAV 번호가 하나도 없음). 이런 파일은 번호와 소리 연결이 틀어져 있어 비교 결과를 믿을 수 없습니다. 편집 전 원곡 BMS를 원본으로 고르세요."
   }
 }

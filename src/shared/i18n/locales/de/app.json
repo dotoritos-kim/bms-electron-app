@@ -255,5 +255,53 @@
     "measures": "Takte",
     "nps": "",
     "playable": ""
+  },
+  "keysoundCheck": {
+    "menuLabel": "Keysound-Platzierung prüfen",
+    "title": "Keysound-Platzierung prüfen",
+    "description": "Vergleicht eine Basis-BMS (meist die BLANK-Datei nur mit BGM) mit diesem Chart und listet verschobene, fehlende oder hinzugefügte Keysounds. Spuren werden ignoriert, nur Position und Klang zählen.",
+    "openBase": "Basisdatei öffnen",
+    "recheck": "Erneut prüfen",
+    "noBase": "Basisdatei wählen",
+    "matchByFile": "Verschiedene WAV-IDs derselben Datei als gleichen Keysound behandeln",
+    "noChart": "Kein Chart zum Vergleichen",
+    "compareFailed": "Vergleich fehlgeschlagen: {{message}}",
+    "loadFailed": "Basisdatei konnte nicht gelesen werden: {{message}}",
+    "base": "Basis",
+    "current": "Aktuell",
+    "maxResolution": "Maximale Auflösung {{division}}",
+    "offGrid": "{{count}} außerhalb des 1/192-Rasters",
+    "offGrid_one": "{{count}} außerhalb des 1/192-Rasters",
+    "offGrid_other": "{{count}} außerhalb des 1/192-Rasters",
+    "bmseWarning": "Einige Positionen sind feiner als 1/192 und verschieben sich in BMSE. Noten auswählen und Q (Quantisieren) drücken.",
+    "objectCounts": "Keysound-Objekte: Basis {{base}}, aktuell {{current}}",
+    "allGood": "Keine verschobenen oder fehlenden Keysounds.",
+    "jump": "Gehe zu",
+    "close": "Schließen",
+    "truncated": "{{shown}} von {{total}} angezeigt",
+    "filter": {
+      "all": "Alle ({{count}})",
+      "misaligned": "Verschoben ({{count}})",
+      "soundChanged": "Klang geändert ({{count}})",
+      "missing": "Fehlend ({{count}})",
+      "added": "Hinzugefügt ({{count}})"
+    },
+    "status": {
+      "misaligned": "Verschoben",
+      "soundChanged": "Klang geändert",
+      "missing": "Fehlend",
+      "added": "Hinzugefügt"
+    },
+    "col": {
+      "status": "Status",
+      "measure": "Takt",
+      "lane": "Kanal",
+      "keysound": "Keysound",
+      "movedTo": "Jetzt bei"
+    },
+    "soundChangedHint": "{{count}} haben an derselben Stelle dieselbe ID, die aber auf eine andere WAV-Datei zeigt. Die #WAV-Nummerierung wurde geändert oder die Groß-/Kleinschreibung bei #BASE 62 vermischt.",
+    "soundChangedHint_one": "{{count}} haben an derselben Stelle dieselbe ID, die aber auf eine andere WAV-Datei zeigt. Die #WAV-Nummerierung wurde geändert oder die Groß-/Kleinschreibung bei #BASE 62 vermischt.",
+    "soundChangedHint_other": "{{count}} haben an derselben Stelle dieselbe ID, die aber auf eine andere WAV-Datei zeigt. Die #WAV-Nummerierung wurde geändert oder die Groß-/Kleinschreibung bei #BASE 62 vermischt.",
+    "baseCaseFolded": "Die Basisdatei scheint die Groß-/Kleinschreibung von #BASE 62 zusammengelegt zu haben (keine kleingeschriebenen WAV-IDs). Ihre Zuordnung von IDs zu Klängen ist unzuverlässig, ebenso dieses Ergebnis. Wähle die ursprüngliche BMS von vor der Bearbeitung."
   }
 }

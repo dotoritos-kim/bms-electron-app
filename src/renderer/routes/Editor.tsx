@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { ArrowLeft, Save, RefreshCw, Play, Pause, Square, Volume2, VolumeX, Loader2, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, GitCompare, Timer, PlayCircle, Wand2, Scissors, Piano, Keyboard, ChevronDown, Settings2, GripVertical, Undo2, Redo2, Eye, EyeOff, Lock, Unlock, Bookmark, Map as LucideMap, Maximize2, X as XIcon, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, Save, RefreshCw, Play, Pause, Square, Volume2, VolumeX, Loader2, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, GitCompare, Timer, PlayCircle, Wand2, Scissors, Piano, Keyboard, ChevronDown, Settings2, GripVertical, Undo2, Redo2, Eye, EyeOff, Lock, Unlock, Bookmark, Map as LucideMap, Maximize2, X as XIcon, SlidersHorizontal, ListChecks } from 'lucide-react';
 // Removed react-resizable-panels. Using custom resize handles instead
 import {
   NoteChartEditor,
@@ -33,6 +33,7 @@ import { useEditorStore } from '../stores/editorStore';
 import type { AudioPhase, PasteAnalysis, LayerConfig } from '../stores/editorStore';
 import { deserializeMeta, serializeMeta, buildMetaFromState, applyMetaToState, restoreMetaNoteRefs, createDefaultMeta } from '../lib/bmsMeta';
 import { commitFocusedField } from '../lib/focusCommit';
+import { PlaybackDisplayClock, beatAtSeconds } from '../lib/playbackClock';
 import { keyModeMetaFields, tagAutoSave, untagAutoSave } from '../lib/keyModePersistence';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { PatternLibraryPanel } from '../components/PatternLibraryPanel';
@@ -61,6 +62,7 @@ import { BeatKeysoundPanel } from '../components/BeatKeysoundPanel';
 import { ChartStatsView, estimateDifficulty } from '../components/ChartStatsView';
 import { BpmTapDialog } from '../components/BpmTapDialog';
 import { AccessibleDialog } from '../components/AccessibleDialog';
+import { KeysoundCheckDialog } from '../components/KeysoundCheckDialog';
 import { ToastStack, useToastStack } from '../components/ToastStack';
 import { isKeyLane } from '../lib/autoChart';
 import type { GeneratedNote } from '../lib/autoChart';
@@ -70,7 +72,7 @@ import { computeDensityMap, densityToColor } from '../lib/densityMap';
 import type { MinimapDensityEntry, MinimapBookmark } from '@rhythm-archive/bms-editor';
 // WaveformOverlay removed. It requires NoteChartEditor internal coordinate sync to work correctly
 
-type ModalType = 'noteSearch' | 'bpmTap' | 'measureInsert' | 'measureDelete' | 'keyBindings' | 'autoChart' | 'midi' | 'autoSaveRecovery' | 'replaceKeysound' | 'addBookmark' | 'clipboardHistory' | 'noteColor' | 'editorOptions' | null;
+type ModalType = 'noteSearch' | 'bpmTap' | 'measureInsert' | 'measureDelete' | 'keyBindings' | 'autoChart' | 'midi' | 'autoSaveRecovery' | 'replaceKeysound' | 'addBookmark' | 'clipboardHistory' | 'noteColor' | 'editorOptions' | 'keysoundCheck' | null;
 type OverlayType = 'diff' | 'audioSlicer' | 'playTest' | null;
 
 /** Isolated playback time display. Subscribes only to playbackTime/playbackDuration to avoid re-rendering the entire Editor */
@@ -439,6 +441,8 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
   const playbackOffsetRef = useRef(0);
   const speedRef = useRef(1);
   const playbackBeatRef = useRef(0);
+  // Smooth per-frame playback position (audio clock based) that drives the chart view
+  const displayClockRef = useRef(new PlaybackDisplayClock());
   // handleSeekBeat is defined further down; callbacks above it reach it through this ref
   const handleSeekBeatRef = useRef<(beat: number) => void>(() => {});
   const editedTimingRef = useRef<Timing | null>(null);
@@ -823,7 +827,11 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
   const lastPatternInsertRef = useRef<{ patternId: string; beat: number } | null>(null);
   const handleApplyPattern = useCallback((pattern: PatternTemplate) => {
     const s = useEditorStore.getState();
-    const beat = s.currentBeat;
+    // Anchor on the grid line under the cursor (like paste): a cursor left between
+    // lines after playback or a seek put the whole pattern off the grid
+    const beat = s.snapEnabled
+      ? snapBeatToMeasureGrid(s.currentBeat, s.gridSnap, s.timeSignatures, s.gridSnapOverrides)
+      : s.currentBeat;
     // Prevent duplicate insertion at the same beat (accidental double-click guard)
     const last = lastPatternInsertRef.current;
     if (last && last.patternId === pattern.id && Math.abs(last.beat - beat) < 0.01) return;
@@ -1466,15 +1474,11 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
       const timing = editedTimingRef.current;
       if (!timing || !isPlayingRef.current) return;
 
-      // Binary search for current beat
-      let lo = 0, hi = totalBeats;
-      for (let i = 0; i < 30; i++) {
-        const mid = (lo + hi) / 2;
-        if (timing.beatToSeconds(mid) < currentSec) lo = mid;
-        else hi = mid;
-      }
-      playbackBeatRef.current = lo;
-      playbackOffsetRef.current = currentSec;
+      // Same clock as the per-frame view update (keeps the refs current while
+      // rAF is throttled in the background); never the worker's own clock, which
+      // would fight the view and make the judgment line shake.
+      updatePlaybackPositionRef.current();
+      const lo = playbackBeatRef.current;
 
       // Throttle store updates to ~100ms (10fps). Refs are always instant
       const now = performance.now();
@@ -1507,6 +1511,27 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
 
     audioSchedulerRef.current = scheduler;
   }, [totalBeats, buildSchedulerNotes]);
+
+  /** Advance the playback refs from the audio clock (smoothed per frame). */
+  const updatePlaybackPositionRef = useRef(() => {});
+  updatePlaybackPositionRef.current = () => {
+    const scheduler = audioSchedulerRef.current;
+    const timing = editedTimingRef.current;
+    if (!scheduler || !timing || !isPlayingRef.current) return;
+    const sec = displayClockRef.current.sample(scheduler.currentSec(), performance.now(), speedRef.current);
+    playbackOffsetRef.current = sec;
+    playbackBeatRef.current = beatAtSeconds(timing, sec, totalBeats);
+  };
+  // While playing, move the view every frame from one clock (not the ~50 ms worker tick)
+  useEffect(() => {
+    if (audioPhase !== 'playing') return undefined;
+    displayClockRef.current.reset();
+    let id = requestAnimationFrame(function frame() {
+      updatePlaybackPositionRef.current();
+      id = requestAnimationFrame(frame);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [audioPhase]);
 
   const handlePlaybackPlay = useCallback(async () => {
     if (audioPhase !== 'ready' && audioPhase !== 'paused') return;
@@ -1544,7 +1569,9 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
     isPlayingRef.current = false;
     const stoppedBeat = playbackBeatRef.current;
     playbackOffsetRef.current = 0;
-    playbackBeatRef.current = 0;
+    // Left at the stopped beat: the canvas may still read it for a frame before the
+    // stopped state reaches it, and 0 would make the view jump to the start.
+    playbackBeatRef.current = stoppedBeat;
     audioSchedulerRef.current?.stop();
     store.setPlaybackTime(0);
     if (stoppedBeat > 0) store.setCurrentBeat(stoppedBeat);
@@ -1908,6 +1935,14 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
                 <Piano className="h-3.5 w-3.5 text-green-400" />
                 {t('editor:routes.editor.header.midiSettingsLabel')}
                 {midiRecordingMode !== 'off' && <span className="ml-auto text-xs bg-green-900/50 px-1 rounded">{t('editor:routes.editor.header.midiOnBadge')}</span>}
+              </button>
+              <button
+                onClick={() => { openModal('keysoundCheck'); setShowToolMenu(false); }}
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 transition-colors"
+                data-testid="keysound-check-btn"
+              >
+                <ListChecks className="h-3.5 w-3.5 text-amber-400" />
+                {t('app:keysoundCheck.menuLabel')}
               </button>
               <div className="h-px bg-zinc-800 my-1" />
               <button
@@ -2959,6 +2994,25 @@ export function Editor({ file, onBack, onClearFile, onOpenFile, onRegisterGuard 
         onRecordingModeChange={setMidiRecordingMode}
         onMidiNote={handleMidiNote}
       />
+
+      {/* ===== KEYSOUND PLACEMENT CHECK ===== */}
+      {activeModal === 'keysoundCheck' && (
+        <KeysoundCheckDialog
+          open
+          onClose={() => setActiveModal(null)}
+          getCurrentText={() => {
+            // Compare what a save would write, so the result matches external checkers
+            const c = store.savableChart();
+            if (!c) return null;
+            const lnObj = c.headers.lnobj;
+            return new BMSWriter({ lnMode: lnObj ? 'lnobj' : 'channel', lnObjValue: lnObj || undefined }).write(c);
+          }}
+          onJump={(measure, fraction) => {
+            store.setCurrentBeat(store.mfToBeat(measure, fraction));
+            setActiveModal(null);
+          }}
+        />
+      )}
 
       {/* ===== KEY BINDINGS DIALOG ===== */}
       <KeyBindingsDialog

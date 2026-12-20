@@ -265,5 +265,55 @@
     "measures": "Compases",
     "nps": "",
     "playable": ""
+  },
+  "keysoundCheck": {
+    "menuLabel": "Comprobar colocación de keysounds",
+    "title": "Comprobar colocación de keysounds",
+    "description": "Compara un BMS base (normalmente el BLANK solo con BGM) con esta partitura y muestra los keysounds desplazados, perdidos o añadidos. Se ignoran los carriles; solo se comparan posición y sonido.",
+    "openBase": "Abrir archivo base",
+    "recheck": "Volver a comprobar",
+    "noBase": "Elige un archivo base",
+    "matchByFile": "Tratar IDs WAV distintos del mismo archivo como el mismo keysound",
+    "noChart": "No hay partitura para comparar",
+    "compareFailed": "Error al comparar: {{message}}",
+    "loadFailed": "No se pudo leer el archivo base: {{message}}",
+    "base": "Base",
+    "current": "Actual",
+    "maxResolution": "Resolución máxima {{division}}",
+    "offGrid": "{{count}} fuera de la cuadrícula 1/192",
+    "offGrid_one": "{{count}} fuera de la cuadrícula 1/192",
+    "offGrid_many": "{{count}} fuera de la cuadrícula 1/192",
+    "offGrid_other": "{{count}} fuera de la cuadrícula 1/192",
+    "bmseWarning": "Hay posiciones más finas que 1/192 que se desplazarán en BMSE. Selecciona las notas y pulsa Q (cuantizar).",
+    "objectCounts": "Objetos de keysound: base {{base}}, actual {{current}}",
+    "allGood": "No hay keysounds desplazados ni perdidos.",
+    "jump": "Ir",
+    "close": "Cerrar",
+    "truncated": "Mostrando {{shown}} de {{total}}",
+    "filter": {
+      "all": "Todos ({{count}})",
+      "misaligned": "Desplazados ({{count}})",
+      "soundChanged": "Sonido cambiado ({{count}})",
+      "missing": "Perdidos ({{count}})",
+      "added": "Añadidos ({{count}})"
+    },
+    "status": {
+      "misaligned": "Desplazado",
+      "soundChanged": "Sonido cambiado",
+      "missing": "Perdido",
+      "added": "Añadido"
+    },
+    "col": {
+      "status": "Estado",
+      "measure": "Compás",
+      "lane": "Canal",
+      "keysound": "Keysound",
+      "movedTo": "Ahora en"
+    },
+    "soundChangedHint": "{{count}} conservan el mismo ID en la misma posición, pero ese ID apunta a otro archivo WAV. La numeración #WAV cambió o se mezclaron mayúsculas y minúsculas con #BASE 62.",
+    "soundChangedHint_one": "{{count}} conservan el mismo ID en la misma posición, pero ese ID apunta a otro archivo WAV. La numeración #WAV cambió o se mezclaron mayúsculas y minúsculas con #BASE 62.",
+    "soundChangedHint_many": "{{count}} conservan el mismo ID en la misma posición, pero ese ID apunta a otro archivo WAV. La numeración #WAV cambió o se mezclaron mayúsculas y minúsculas con #BASE 62.",
+    "soundChangedHint_other": "{{count}} conservan el mismo ID en la misma posición, pero ese ID apunta a otro archivo WAV. La numeración #WAV cambió o se mezclaron mayúsculas y minúsculas con #BASE 62.",
+    "baseCaseFolded": "El archivo base parece haber unificado mayúsculas y minúsculas de #BASE 62 (no hay IDs WAV en minúscula). Su relación entre IDs y sonidos no es fiable, así que este resultado tampoco. Elige como base el BMS original de antes de editar."
   }
 }

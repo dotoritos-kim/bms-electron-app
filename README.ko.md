@@ -19,6 +19,9 @@
 - **Editor**: 노트 편집 (단노트를 롱노트로 변환, 끝을 드래그해 롱노트 길이 조절), BPM Tap, MIDI 매핑, 패턴 라이브러리, AI 자동 채보, 오디오 슬라이서, 파형 오버레이
 - **키 모드**: 4K~48K. 4K / 6K / 8K (U_E Yuipack) 채보는 Qwilight가 읽는 방식(`#4K` / `#6K` / `#8K` 명령과 IIDX 채널)으로 저장하고 다시 열어도 키 모드가 유지됩니다.
 - **BGM 레인 / 키음**: BGM 레인을 파일의 `#xxx01` 줄 순서(BMSE / iBMSC의 B1, B2… 열)대로 배치, 키음 패널에서 Ctrl/Shift+클릭으로 키음 여러 개를 골라 해당 노트를 한 번에 선택, AI 채보와 패턴 배치는 같은 박자에서 울리는 BGM 키음을 노트로 옮겨 받습니다 (울리는 키음이 없으면 노트를 놓지 않음).
+- **재생 화면**: 재생 중에는 판정선이 화면 아래에서 20% 높이에 고정되고 채보가 그 위로 흘러갑니다. 화면 위치는 오디오 시계를 따라가는 프레임 단위 재생 시계로 계산해 판정선이 떨리지 않습니다. 멈춘 상태에서는 노트 뒤에 얇은 선만 표시합니다.
+- **키음 배치 검사** (설정 → 키음 배치 검사): 원본 BMS(보통 모든 키음이 BGM에 있는 BLANK 파일)와 지금 차트가 저장될 내용을 비교합니다. 레인은 보지 않고 위치와 소리만 비교해 어긋남 / 소리 바뀜(같은 자리의 같은 번호가 다른 WAV 파일을 가리킴. `#WAV` 번호가 바뀌었거나 `#BASE 62` 대소문자가 섞인 경우) / 빠짐 / 추가됨으로 나눠 보여 주고, 각 행의 "이동" 버튼으로 그 위치로 갈 수 있습니다. 1/192 격자를 벗어난 위치(BMSE로 열면 어긋남)와 원본의 대소문자 합쳐짐도 경고합니다.
+- **스냅**: 스냅이 켜져 있으면 붙여넣기와 패턴 배치 모두 커서 아래 격자선을 기준으로 놓입니다.
 - **에디터 옵션** (설정 → 에디터 옵션): 노트 드래그 방향, 채보를 열 때의 BGM 레인 배치, 화면에 보이는 BGM 레인 수
 - **저장**: 원본 인코딩(Shift_JIS, EUC-KR, UTF-8 BOM 등) 그대로 저장, 모델링하지 않은 채널 보존, `#EXBPMxx` / `#LNTYPE 2` 지원
 - **세션 복원**: 마지막으로 열었던 파일과 라우트를 자동으로 복구
@@ -181,6 +184,9 @@ npm run package     # NSIS 설치 파일 + Portable 빌드 → dist/
 - **E2E**: Playwright (`tests/` 하위)
 - **Mutation**: Stryker (`stryker.config.mjs`)
 - **호환성**: `tests/compatibility/`에서 다른 BMS 플레이어와 동작을 비교합니다.
+- **회귀 테스트**: `tests/unit/adversarial/`는 이미 고친 버그가 다시 생기지 않는지 확인합니다.
+- **저장 왕복**: `tests/utils/saveRoundTrip.ts` 하네스로 열기 → 저장 → 다시 열기 결과가 같은지, 두 번째 저장이 바이트 단위로 같은지 검사합니다 (`tests/integration/save-fidelity/harness.test.ts`).
+- **sibling 패키지 테스트**: `vendor/bms-editor` 등은 각 폴더에서 `npm test`(`vitest run`)로 따로 실행합니다. Windows에서 현재 경로의 드라이브 문자가 소문자(`c:\...`)이면 `vendor/bms-editor`의 Vitest가 모든 파일에서 `Cannot read properties of undefined (reading 'config')`로 실패하므로, 드라이브 문자가 대문자 `C:`로 잡히는 경로에서 실행하세요 (Git Bash라면 `cd /c/SourceCode/...`로 이동한 뒤 실행).
 
 자세한 전략은 [docs/QA_TEST_STRATEGY.md](docs/QA_TEST_STRATEGY.md)를 참고하세요.
 

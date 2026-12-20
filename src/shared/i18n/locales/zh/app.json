@@ -245,5 +245,51 @@
     "measures": "小节数",
     "nps": "",
     "playable": ""
+  },
+  "keysoundCheck": {
+    "menuLabel": "键音位置检查",
+    "title": "键音位置检查",
+    "description": "将原始 BMS（通常是只有 BGM 的 BLANK）与当前谱面比较，列出错位、缺失或新增的键音。忽略轨道，只比较位置和声音。",
+    "openBase": "打开原始文件",
+    "recheck": "重新检查",
+    "noBase": "请选择原始文件",
+    "matchByFile": "WAV 编号不同但文件相同时视为同一键音",
+    "noChart": "没有可比较的谱面",
+    "compareFailed": "比较失败：{{message}}",
+    "loadFailed": "无法读取原始文件：{{message}}",
+    "base": "原始",
+    "current": "当前",
+    "maxResolution": "最大分辨率 {{division}}",
+    "offGrid": "{{count}} 个不在 1/192 网格上",
+    "offGrid_other": "{{count}} 个不在 1/192 网格上",
+    "bmseWarning": "存在比 1/192 更细的位置，在 BMSE 中打开会错位。请选中音符并按 Q（量化）。",
+    "objectCounts": "键音对象：原始 {{base}} 个，当前 {{current}} 个",
+    "allGood": "没有错位或缺失的键音。",
+    "jump": "跳转",
+    "close": "关闭",
+    "truncated": "显示 {{total}} 个中的 {{shown}} 个",
+    "filter": {
+      "all": "全部 ({{count}})",
+      "misaligned": "错位 ({{count}})",
+      "soundChanged": "声音改变 ({{count}})",
+      "missing": "缺失 ({{count}})",
+      "added": "新增 ({{count}})"
+    },
+    "status": {
+      "misaligned": "错位",
+      "soundChanged": "声音改变",
+      "missing": "缺失",
+      "added": "新增"
+    },
+    "col": {
+      "status": "状态",
+      "measure": "小节",
+      "lane": "通道",
+      "keysound": "键音",
+      "movedTo": "当前位置"
+    },
+    "soundChangedHint": "{{count}} 个在同一位置有相同编号，但该编号指向了另一个 WAV 文件。可能 #WAV 编号被改变，或 #BASE 62 的大小写混用。",
+    "soundChangedHint_other": "{{count}} 个在同一位置有相同编号，但该编号指向了另一个 WAV 文件。可能 #WAV 编号被改变，或 #BASE 62 的大小写混用。",
+    "baseCaseFolded": "原始文件似乎合并了 #BASE 62 的大小写（没有小写 WAV 编号）。其编号与声音的对应不可靠，比较结果也不可信。请选择编辑前的原始 BMS。"
   }
 }

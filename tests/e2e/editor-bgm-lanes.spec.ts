@@ -147,7 +147,7 @@ test.describe('Drag direction lock', () => {
       const ctx = c.getContext('2d')!;
       ctx.drawImage(img, 0, 0);
       const { data: px } = ctx.getImageData(0, 0, c.width, c.height);
-      // The key note sits at beat 0 (bottom of the view); selected notes are
+      // The key note sits at beat 0 (on the judgment line, near the bottom); selected notes are
       // pale cyan. Skip the measure labels on the left.
       let sx = 0, sy = 0, n = 0;
       for (let y = Math.floor(c.height * 0.7); y < c.height; y++) {

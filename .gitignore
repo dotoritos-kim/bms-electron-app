@@ -10,6 +10,10 @@ coverage/
 playwright-report/
 test-results/
 
+# Local scratch output (investigation logs, fuzz runs)
+.tmp/
+fuzz-out.txt
+
 # Claude Code local config
 .claude/
 *.autosave

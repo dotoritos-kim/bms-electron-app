@@ -99,7 +99,8 @@ function rng(seed: number) {
 function scatterPoints(box: { x: number; y: number; width: number; height: number }, seed: number) {
   const r = rng(seed);
   const pts: { x: number; y: number }[] = [];
-  const bottom = box.y + box.height - 8;
+  // Beat 0 sits on the judgment line, 20% (JUDGMENT_LINE_RATIO) up from the bottom edge
+  const bottom = box.y + box.height * 0.8 - 8;
   const top = box.y + box.height * 0.3;
   for (let k = 1; k <= 7; k++) {
     // two bands per lane: lower half and upper half of the range
@@ -360,17 +361,19 @@ async function setGrid(window: Page, divisions: number) {
 }
 
 /**
- * Beat ↔ screen y in key lane k, measured on the canvas: the lock line at the
- * very bottom is beat 0, and sweeping 1px at a time up to the next lock line
+ * Beat ↔ screen y in key lane k, measured on the canvas: the lock line on the
+ * judgment line is beat 0, and sweeping 1px at a time up to the next lock line
  * gives one grid step (`stepBeats` beats at the current grid in measure 0).
  */
 async function beatAxis(window: Page, k: number, stepBeats: number) {
   const box = await canvasBox(window);
   const x = keyLaneX(box, k);
-  // beat 0: the first lock line found moving up from the canvas bottom
+  // beat 0 sits on the judgment line, 20% (JUDGMENT_LINE_RATIO) up from the
+  // bottom edge; below it are negative beats. First lock line moving up from there.
+  const lineY = box.y + box.height * 0.8;
   let beat0Y: number | null = null;
   for (let dy = 1; dy <= 30 && beat0Y === null; dy += 2) {
-    await window.mouse.move(x, box.y + box.height - dy);
+    await window.mouse.move(x, lineY - dy);
     await window.waitForTimeout(60);
     beat0Y = await lockLineY(window, k);
   }
@@ -384,15 +387,14 @@ async function beatAxis(window: Page, k: number, stepBeats: number) {
   }
   expect(next).not.toBeNull();
   const stepPx = Math.abs(beat0Y! - next!);
-  // The beat-0 lock line sits on the canvas edge and is partly clipped, so
-  // its measured centre is off. Read a clean line two steps up and count
-  // whole steps down to the grid line nearest the canvas bottom (beat 0 is
-  // drawn just above the edge).
+  // The beat-0 lock line overlaps the judgment line, so its measured centre can
+  // be off. Read a clean line two steps up and count whole steps down to the
+  // grid line nearest the judgment line (beat 0).
   await window.mouse.move(x, beat0Y! - 2 * stepPx);
   await window.waitForTimeout(150);
   const clean = await lockLineY(window, k);
   expect(clean).not.toBeNull();
-  beat0Y = clean! + Math.round((box.y + box.height - 2 - clean!) / stepPx) * stepPx;
+  beat0Y = clean! + Math.round((lineY - clean!) / stepPx) * stepPx;
   let pxPerBeat = stepPx / stepBeats;
   // refine on lines further away (beat 1, then beat 2): small errors per step
   // would add up over several beats

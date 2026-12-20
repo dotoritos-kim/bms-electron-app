@@ -25,7 +25,7 @@
 | 10 | 10K 레인 불일치 (파서 2P = 8~12열, player/editor 레인 6~10) → 노트 소실·잘못 저장 | `styleStrategy.ts`, player/editor `laneConfig.ts` | ✅ 2차 수정 |
 | 11 | EUC-KR 차트가 Shift_JIS/GBK로 오인 (판별 순서) | `bms-core/.../reader/index.ts` | ✅ 2차 수정 |
 
-### 남은 버그 (2026-11-07 기준)
+### 남은 버그 (2026-11-07 기준, 2026-12-20 추가)
 
 | 문제 | 위치 | 상태 |
 |---|---|---|
@@ -34,6 +34,8 @@
 | `#OCT/FP`, `#@BGAxx`가 헤더 정규식(`\w+`)에 걸리지 않아 무시되고 저장 시 유실 | `bms-core/.../compiler/index.ts` `matchers.bms.header` | 🐞 |
 | `#WAVCMD`를 에디터 헤더 변환이 ID `CMD`인 WAV 정의로 분류 | `headerWriter.ts` `parseHeadersToData` (`startsWith('wav')`) | 🐞 |
 | 원시 헤더 편집을 적용하면 `#STOPxx` 값이 정수로 잘림 | `src/renderer/stores/editorStore.ts` `parseRawHeaderText` (`parseInt`) | 🐞 |
+| 키음 파일명을 유니코드 정규화(NFC/NFD) 없이 비교. macOS에서 압축한 한글·일본어 파일명(NFD)은 `#WAV`의 NFC 이름과 달라 키음을 찾지 못하고 소리가 나지 않음 | `src/main/ipc/audio.ts` `createKeysoundResolver` (`toLowerCase`로만 비교) | 🐞 |
+| 드라이브 루트(`E:\`)에 있는 차트: 하위 폴더 키음을 찾지 못하고(드라이브 루트에서 파일 이름만 다시 찾음), 슬라이서 저장이 실패 | `audio.ts` `createKeysoundResolver` `inRoot` (`root + sep`가 `E:\\`가 되어 `E:\sub\...`와 맞지 않음), `src/renderer/components/AudioSlicer.tsx` `getDirname` (`E:`를 넘겨 절대 경로 검사에 걸림) | 🐞 |
 
 ---
 
@@ -135,7 +137,7 @@
 | EUC-KR 읽기 | ✅ 점수 비교로 판별 (2차) | 있음 |
 | 저장 인코딩 | ✅ 원본 인코딩·BOM 유지, 불가능하면 UTF-8(BOM) + 경고 (3차) | 있음 |
 | BOM / CRLF / 소문자 헤더 / 전각 공백 | ✅ (전각 `＃` 미지원) | CRLF, BOM |
-| 비ASCII 키음 파일명 | ✅ 디렉터리 목록 기반 대소문자 무시 매칭 | 없음 |
+| 비ASCII 키음 파일명 | ✅ 디렉터리 목록 기반 대소문자 무시 매칭 (🐞 NFC/NFD 정규화 없음, 1절 남은 버그) | 없음 |
 
 ---
 
@@ -194,6 +196,7 @@
 | 2026-10-26~27 | 4차 4K/6K/8K | Qwilight U_E(Yuipack) 모드를 값 없는 `#4K`/`#6K`/`#8K`로만 구분 (`#6K 1`처럼 값이 있으면 명령 아님). writer가 값 없는 custom 헤더를 보존하고 `BMSHeaders.has()` 추가. 4K/6K/8K는 항상 IIDX SP 채널로 저장(8K는 16 = 맨 왼쪽 일반 키). 플레이어는 모드에 레인이 없는 채널의 노트를 Qwilight처럼 제외. `#KEYMODE`도 키 모드와 동기화 (bms-core `9cedf82`·`25525de`, bms-player `803869b`, bms-editor `156faa9`, 앱 `90b867f`·`c9065a3`) |
 | 2026-11-05 | 4차 BGM 줄 순서 | 파서가 BGM 오브젝트마다 마디 안 몇 번째 `#xxx01` 줄인지(`bgmLine`, 전부 `00`인 줄 포함) 기록. 에디터는 이를 BGM 레인으로 펼쳐 보여 주고 배치는 `.bms.meta`에 보관. 저장 파일의 01 채널은 이전처럼 다시 채워 씀 (bms-core `1398d58`, 앱 `b5ce6be`) |
 | 2026-11-07 | 재조사 | 2~6절 표를 현재 코드 기준으로 갱신. 남은 버그 표 추가. `#WAVCMD` 파서 칸 정정: 키음 표(`KeySounds`)는 `wav` 뒤 두 글자만 받으므로 처음부터 오인하지 않았고, 오인은 에디터 헤더 변환(`parseHeadersToData`) 쪽 |
+| 2026-12-20 | 남은 버그 추가 | 키음 파일 처리 버그 2건을 1절 남은 버그 표에 추가 (코드에서 확인, 아직 미수정): NFC/NFD 파일명 불일치, 드라이브 루트 차트의 하위 폴더 키음·슬라이서 저장 |
 
 ### 1차 수정 후 후속 과제
 - ✅ (2026-10-21 처리) `JudgmentEngine` DEFEXRANK 판정창을 활성 스타일의 RANK 2 판정창 × `d/100`으로 변경하고, `Player.tsx`는 defexrank를 그대로 전달. `defexrankToRank` 근사 제거.

@@ -329,5 +329,53 @@
     "measures": "Measures",
     "nps": "NPS",
     "playable": "Playable"
+  },
+  "keysoundCheck": {
+    "menuLabel": "Keysound placement check",
+    "title": "Keysound placement check",
+    "description": "Compares a base BMS (usually the BGM-only BLANK) with this chart and lists keysounds that moved, went missing or were added. Lanes are ignored; only position and sound are compared.",
+    "openBase": "Open base file",
+    "recheck": "Check again",
+    "noBase": "Choose a base file",
+    "matchByFile": "Treat different WAV ids for the same file as the same keysound",
+    "noChart": "No chart to compare",
+    "compareFailed": "Compare failed: {{message}}",
+    "loadFailed": "Could not read the base file: {{message}}",
+    "base": "Base",
+    "current": "Current",
+    "maxResolution": "Max resolution {{division}}",
+    "offGrid": "{{count}} off the 1/192 grid",
+    "offGrid_one": "{{count}} off the 1/192 grid",
+    "offGrid_other": "{{count}} off the 1/192 grid",
+    "bmseWarning": "Some positions are finer than 1/192 and will shift in BMSE. Select the notes and press Q (quantize).",
+    "objectCounts": "Keysound objects: base {{base}}, current {{current}}",
+    "allGood": "No misaligned or missing keysounds.",
+    "jump": "Go",
+    "close": "Close",
+    "truncated": "Showing {{shown}} of {{total}}",
+    "filter": {
+      "all": "All ({{count}})",
+      "misaligned": "Misaligned ({{count}})",
+      "soundChanged": "Sound changed ({{count}})",
+      "missing": "Missing ({{count}})",
+      "added": "Added ({{count}})"
+    },
+    "status": {
+      "misaligned": "Misaligned",
+      "soundChanged": "Sound changed",
+      "missing": "Missing",
+      "added": "Added"
+    },
+    "col": {
+      "status": "Status",
+      "measure": "Measure",
+      "lane": "Channel",
+      "keysound": "Keysound",
+      "movedTo": "Now at"
+    },
+    "soundChangedHint": "{{count}} keep the same id at the same spot, but the id now points to a different WAV file. The #WAV numbering changed or #BASE 62 upper/lower case got mixed up.",
+    "soundChangedHint_one": "{{count}} keeps the same id at the same spot, but the id now points to a different WAV file. The #WAV numbering changed or #BASE 62 upper/lower case got mixed up.",
+    "soundChangedHint_other": "{{count}} keep the same id at the same spot, but the id now points to a different WAV file. The #WAV numbering changed or #BASE 62 upper/lower case got mixed up.",
+    "baseCaseFolded": "The base file looks case-folded (#BASE 62 but no lower-case WAV ids). Its id-to-sound mapping is unreliable, so this result is too. Choose the original BMS from before editing as the base."
   }
 }

@@ -10,6 +10,10 @@
 1. **`main` 브랜치에서 분기**. `feat/`, `fix/`, `chore/` prefix 사용.
 2. **타입 검사**: `npm run type-check` 통과.
 3. **테스트**: `npm test` 통과. 버그 수정 시 회귀 테스트 추가 필수.
+   Windows에서 서브모듈 자체 테스트(예: `vendor/bms-editor`에서 `npm test`)를 돌릴 때는
+   드라이브 문자가 대문자인 경로(`C:\...`, Git Bash라면 `cd /c/...`)에서 시작하세요.
+   작업 디렉터리가 소문자 `c:\...`이면 bms-editor 테스트 파일이 전부
+   `Cannot read properties of undefined (reading 'config')`로 실패합니다.
 4. **린트**: 린터 경고는 머지 차단.
 5. **i18n 위생**:
    - `src/shared/i18n/locales/` 밖에 한국어/외국어 리터럴 금지.

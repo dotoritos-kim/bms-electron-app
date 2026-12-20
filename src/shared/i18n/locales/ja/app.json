@@ -322,5 +322,51 @@
     "measures": "小節",
     "nps": "NPS",
     "playable": "通常ノーツ"
+  },
+  "keysoundCheck": {
+    "menuLabel": "キー音配置チェック",
+    "title": "キー音配置チェック",
+    "description": "元のBMS（通常はBGMのみのBLANK）と現在の譜面を比較し、ズレ・抜け・追加されたキー音を表示します。レーンは無視し、位置と音だけを比較します。",
+    "openBase": "元ファイルを開く",
+    "recheck": "再チェック",
+    "noBase": "元ファイルを選んでください",
+    "matchByFile": "WAV番号が違っても同じファイルなら同じキー音とみなす",
+    "noChart": "比較する譜面がありません",
+    "compareFailed": "比較に失敗しました: {{message}}",
+    "loadFailed": "元ファイルを読めませんでした: {{message}}",
+    "base": "元",
+    "current": "現在",
+    "maxResolution": "最大分解能 {{division}}",
+    "offGrid": "1/192グリッド外 {{count}}個",
+    "offGrid_other": "1/192グリッド外 {{count}}個",
+    "bmseWarning": "1/192より細かい位置があり、BMSEで開くとズレます。ノートを選択してQ（クオンタイズ）で揃えてください。",
+    "objectCounts": "キー音オブジェ: 元 {{base}}個、現在 {{current}}個",
+    "allGood": "ズレや抜けのあるキー音はありません。",
+    "jump": "移動",
+    "close": "閉じる",
+    "truncated": "{{total}}件中{{shown}}件を表示",
+    "filter": {
+      "all": "すべて ({{count}})",
+      "misaligned": "ズレ ({{count}})",
+      "soundChanged": "音が変化 ({{count}})",
+      "missing": "抜け ({{count}})",
+      "added": "追加 ({{count}})"
+    },
+    "status": {
+      "misaligned": "ズレ",
+      "soundChanged": "音が変化",
+      "missing": "抜け",
+      "added": "追加"
+    },
+    "col": {
+      "status": "状態",
+      "measure": "小節",
+      "lane": "チャンネル",
+      "keysound": "キー音",
+      "movedTo": "現在の位置"
+    },
+    "soundChangedHint": "{{count}}個は同じ位置に同じ番号がありますが、その番号が別のWAVファイルを指しています。#WAV番号が変わったか、#BASE 62の大文字・小文字が混在している可能性があります。",
+    "soundChangedHint_other": "{{count}}個は同じ位置に同じ番号がありますが、その番号が別のWAVファイルを指しています。#WAV番号が変わったか、#BASE 62の大文字・小文字が混在している可能性があります。",
+    "baseCaseFolded": "元ファイルは#BASE 62の大文字・小文字がまとめられているようです（小文字のWAV番号がありません）。番号と音の対応が崩れているため、比較結果は信頼できません。編集前の元譜面を選んでください。"
   }
 }

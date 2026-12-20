@@ -466,3 +466,71 @@ npx playwright test tests/e2e/editor-keymodes.spec.ts
 ### 9.4 참고
 
 - 8장 4번(`import from 'vitest'` 금지)과 달리 현재 14개 테스트 파일이 `vitest`에서 명시적으로 import하며(`vi`만 6개, `describe`/`it`/`expect` 등 8개) 모두 통과한다.
+
+---
+
+## 10. 에디터 판정선 고정, 키음 배치 검사, 회귀 테스트 (2026-12-20)
+
+### 10.1 수정된 버그
+
+#### 재생 중 판정선 떨림 + 화면 맨 아래에 붙음
+
+- **파일**: `src/renderer/routes/Editor.tsx`, `src/renderer/lib/playbackClock.ts`(신규), `vendor/bms-editor/src/chart/editor/types.ts`, `noteRenderers.tsx`, `gridRenderers.tsx`, `NoteChartEditor.tsx`, `panels/Minimap.tsx`
+- **증상**: 재생 중 판정선이 계속 떨리면서 지나가고, 화면 맨 아래에 붙어 있음 (사용자 제보)
+- **원인**:
+  - 재생 위치 ref가 오디오 워커의 UI 틱(약 50ms 간격, 워커의 `performance.now` 시계)에서만 갱신됨
+  - 판정선과 노트 통과 이펙트를 월드 좌표 `beat * beatScale`에 그리고, 카메라는 매 프레임 `lerp(0.15)`로 뒤따라가서 톱니 모양으로 흔들림
+  - 카메라 기준점이 현재 박자를 화면 아래 끝에 둠
+- **수정**:
+  - `PlaybackDisplayClock`: 프레임 시간 × 재생 속도로 나아가며 오디오 시계(`scheduler.currentSec()`)쪽으로 천천히 보정. 뒤로 가지 않고, 최대 50ms까지만 앞서며, 150ms 넘게 어긋나면(탐색, A-B 루프) 바로 맞춤. `beatAtSeconds`로 초를 박자로 변환
+  - `Editor.tsx`: 재생 중 매 애니메이션 프레임마다 이 시계로 재생 위치 ref를 갱신하고 `onTick`도 같은 시계 사용. 정지 시 재생 위치 ref를 0으로 되돌리지 않음
+  - bms-editor: `JUDGMENT_LINE_RATIO = 0.2`(판정선을 화면 아래에서 높이 20% 위에 고정), `viewBottomBeat()`, `maxScrollBeat()` 공개. 재생 중 카메라는 보간 없이 바로 배치(화면 절반 넘게 건너뛰는 탐색만 부드럽게 이동). 스크롤 한계, 미니맵, Ctrl+휠 확대 기준점, 차트 맞춤이 모두 같은 비율을 사용
+  - 판정선과 노트 통과 이펙트는 화면에 고정, 맥동은 더 느리고 얕게
+  - 정지 중에는 노트 뒤에 얇고 흐린 선만 그림 (E2E 확인 중 발광 띠가 0박 노트를 덮어 색을 물들이는 문제를 발견해 수정)
+- **함께 고친 버그**: Ctrl+휠 확대 시 커서 기준점이 위아래로 뒤집혀 계산되던 문제
+- **회귀 테스트**: `tests/unit/lib/playbackClock.test.ts`(6), `vendor/bms-editor/tests/judgmentLine.test.ts`(3), E2E `editor-snap` / `editor-bgm-lanes` / `editor-canvas` 29/29 통과
+
+#### 패턴 삽입이 격자에서 벗어남
+
+- **파일**: `src/renderer/routes/Editor.tsx` (`handleApplyPattern`)
+- **증상**: 재생이나 탐색 뒤 커서가 격자선 사이에 남아 있으면 패턴 전체가 격자 밖에 놓임
+- **수정**: 스냅이 켜져 있으면 `snapBeatToMeasureGrid`로 커서 아래 격자선에 맞춰 삽입 (붙여넣기와 같은 규칙)
+
+### 10.2 신규 기능: 키음 배치 검사
+
+- **파일**: `src/renderer/lib/keysoundCheck.ts`, `src/renderer/components/KeysoundCheckDialog.tsx`, 7개 언어 `app.json`의 `keysoundCheck`
+- **진입**: 에디터 도구 메뉴의 "키음 배치 검사" (`data-testid="keysound-check-btn"`)
+- **동작**: 원본 BMS(보통 모든 키음이 BGM에 있는 BLANK 파일)와 지금 차트가 저장될 텍스트(`BMSWriter` 출력)를 레인과 관계없이 비교
+  - 위치가 어긋남 / 소리가 바뀜(같은 위치, 같은 번호(대소문자 무시)인데 `#WAV`가 다른 파일을 가리키거나 `#BASE 62` 대소문자가 섞임) / 빠짐 / 새로 생김
+  - 1/192 격자를 벗어난 위치 경고 (BMSE에서 열면 밀림)
+  - 원본이 `#BASE 62` 대소문자를 뭉갠 것으로 보이면 경고
+  - 행을 누르면 해당 위치로 이동
+- **테스트**: `tests/unit/lib/keysoundCheck.test.ts`(11), `tests/unit/components/KeysoundCheckDialog.test.tsx`(2)
+
+### 10.3 신규 회귀 테스트
+
+| 경로 | 내용 |
+|------|------|
+| `tests/unit/adversarial/` | 이미 고친 버그가 다시 생기지 않도록 지키는 23개 파일 (통과) |
+| `tests/integration/save-fidelity/harness.test.ts` | 저장 후 다시 읽었을 때 내용이 보존되는지 확인하는 하네스 (3) |
+| `tests/utils/saveRoundTrip.ts` | 위 하네스가 쓰는 저장 왕복 유틸 |
+
+- 아직 고치지 않은 버그를 재현하는 adversarial 파일 27개(`audio-2`~`audio-17`, `main-ipc-7`/`9`~`16`/`20`/`21`)는 커밋하지 않았다. 지금은 실패하므로 CI의 `npm run test -- tests/unit tests/integration tests/compatibility`에 들어가면 CI가 깨진다.
+- 커밋 대상 기준 `npx vitest run` 결과: 88개 파일, 1575/1575 통과 (2026-12-20).
+
+### 10.4 확인된 미해결 버그 (소스에서 확인, 미수정)
+
+| 위치 | 증상 |
+|------|------|
+| `src/main/ipc/file.ts` `collectBmsPaths` / `file:listBmsFolder` | 하위 폴더 하나를 읽지 못하면 폴더 목록 전체가 실패 |
+| `src/main/ipc/file.ts` 새 차트 저장 다이얼로그 (`defaultPath: \`${opts.title \|\| 'untitled'}.bms\``) | 제목을 그대로 파일 이름으로 씀. "AC/DC"는 "DC.bms"가 되고 Windows에서 쓸 수 없는 문자도 걸러지지 않음 |
+| `src/main/ipc/audio.ts` `inRoot` (`p.startsWith(root + sep)`) | 드라이브 루트(`E:\`)에 있는 차트는 하위 폴더 키음을 찾지 못하고 슬라이서 저장도 실패 |
+| `src/renderer/routes/Editor.tsx` `setVolume(volume > 0 ? 0 : 0.8)` | 음소거를 풀면 이전 볼륨이 아니라 80%로 돌아감 |
+| `src/renderer/routes/Editor.tsx` Ctrl+G 그룹 생성 | `prompt()`를 쓰는데 Electron은 지원하지 않음 |
+| 키음 파일 이름 매칭 | NFC/NFD 정규화가 없어 macOS에서 압축한 한글/일본어 키음 이름이 "Not found" |
+| `src/main/menu.ts` 편집 메뉴 | 실행 취소/다시 실행/잘라내기/복사/붙여넣기/모두 선택이 Electron `role`이라 차트 에디터에 전달되지 않음 |
+| `src/renderer/routes/Editor.tsx` A-B 루프 표시 | `Math.floor(beat / 4)`로 마디 번호를 계산해 박자표가 바뀐 차트에서 틀린 마디가 표시됨 |
+
+### 10.5 참고
+
+- `vendor/bms-editor`의 vitest는 프로세스 cwd의 드라이브 문자가 소문자(`c:\...`)이면 모든 파일이 `Cannot read properties of undefined (reading 'config')`로 실패한다. `C:\` 경로에서 실행해야 한다 (Git Bash라면 `cd /c/SourceCode/...`).

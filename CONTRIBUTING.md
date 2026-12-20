@@ -10,6 +10,10 @@ checks every PR must clear before it can be merged.
 1. **Branch from `main`**. Use `feat/...`, `fix/...`, `chore/...` prefixes.
 2. **Type check**: `npm run type-check` must pass.
 3. **Tests**: `npm test` must pass. Add a regression test for any bug fix.
+   When you run a submodule's own tests (e.g. `npm test` in `vendor/bms-editor`)
+   on Windows, start from an upper-case drive path (`C:\...`, or `cd /c/...` in
+   Git Bash). From a lower-case `c:\...` working directory every bms-editor test
+   file fails with `Cannot read properties of undefined (reading 'config')`.
 4. **Lint**: any warnings the linter emits are blocking.
 5. **i18n hygiene**:
    - No hardcoded Korean (or any other language) outside `src/shared/i18n/locales/`.

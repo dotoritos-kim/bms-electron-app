@@ -442,7 +442,14 @@ test.describe('Editor grid snap — editing gestures', () => {
     const targetY = axis.y(4 + 10 * (3 / 64)) - 5;
     await window.mouse.move(axis.x, targetY, { steps: 25 });
     await window.waitForTimeout(250);
-    expect(await lockLineY(window, 2), 'lock line while dragging').not.toBeNull();
+    const dragLine = await lockLineY(window, 2);
+    if (dragLine === null) {
+      // Kept in test-results (uploaded by CI) to see the canvas on a small CI screen
+      const box = await canvasBox(window);
+      console.log('drag geometry', JSON.stringify({ box, pressY, targetY, pxPerBeat: axis.pxPerBeat, beat0: axis.y(0) }));
+      await window.screenshot({ path: test.info().outputPath('drag-no-lock-line.png') });
+    }
+    expect(dragLine, 'lock line while dragging').not.toBeNull();
     await window.mouse.up();
     await window.waitForTimeout(300);
     await save(window);

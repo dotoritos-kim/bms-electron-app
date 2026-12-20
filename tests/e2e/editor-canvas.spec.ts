@@ -370,6 +370,28 @@ test.describe('Canvas - Drag to Lengthen / Shorten Notes', () => {
     return rows;
   }
 
+  /** Contiguous runs of rows, top to bottom. */
+  function runsOf(rows: number[]): number[][] {
+    const runs: number[][] = [];
+    for (const r of rows) {
+      const last = runs[runs.length - 1];
+      if (last && r === last[last.length - 1] + 1) last.push(r);
+      else runs.push([r]);
+    }
+    return runs;
+  }
+
+  /**
+   * Rows that turned `ns-resize` only after an edit: the handle of the note the
+   * edit made. Neighbouring notes' handles (which a short canvas can put inside
+   * the probe range) were there before and drop out, and the note itself may sit
+   * above or below the click point depending on which grid line it snapped to.
+   */
+  function newRows(before: number[], after: number[]): number[] {
+    const old = new Set(before);
+    return after.filter((r) => !old.has(r));
+  }
+
   async function dragY(w: Page, x: number, fromY: number, toY: number) {
     await w.mouse.move(x, fromY);
     await w.mouse.down();
@@ -390,12 +412,17 @@ test.describe('Canvas - Drag to Lengthen / Shorten Notes', () => {
     await window.waitForTimeout(300);
     await window.keyboard.press('Control+z');
     const yc = box.y + box.height * 0.46;
+    const thickness = window.locator('input[type="range"][min="1"][max="8"]').first();
+    await thickness.fill('4');
+    await window.keyboard.press('v');
+    await window.waitForTimeout(200);
+    const resizeBefore = await cursorRows(window, x, yc, -60, 25, 'ns-resize');
+    await window.keyboard.press('a');
     await window.mouse.click(x, yc);
     await window.waitForTimeout(300);
     await window.keyboard.press('v');
 
     // Grab zones grow with the note thickness slider
-    const thickness = window.locator('input[type="range"][min="1"][max="8"]').first();
     const spans: number[] = [];
     for (const t of ['1', '4', '8']) {
       await thickness.fill(t);
@@ -411,7 +438,9 @@ test.describe('Canvas - Drag to Lengthen / Shorten Notes', () => {
 
     await thickness.fill('4');
     await window.waitForTimeout(200);
-    const top = await cursorRows(window, x, yc, -60, 25, 'ns-resize');
+    // This note's own top edge: the uppermost handle run that appeared with it
+    const top = runsOf(newRows(resizeBefore, await cursorRows(window, x, yc, -60, 25, 'ns-resize')))[0] ?? [];
+    expect(top.length, 'the placed note has a top-edge handle').toBeGreaterThan(0);
     const topY = yc + (top[0] + top[top.length - 1]) / 2;
 
     // A plain click on a selected note's top edge keeps the multi-selection
@@ -429,7 +458,11 @@ test.describe('Canvas - Drag to Lengthen / Shorten Notes', () => {
     expect(await longNoteCount(window)).toBe(1);
 
     // Drag the end cap back down to the head → short note again
-    const end = (await cursorRows(window, x, topY, -120, -30, 'ns-resize'));
+    // The end cap sits where the drag let go (90px up); a neighbour's handle may be in range too
+    const endRuns = runsOf(await cursorRows(window, x, topY, -120, -30, 'ns-resize'));
+    const centre = (run: number[]) => (run[0] + run[run.length - 1]) / 2;
+    const end = endRuns.reduce((a, b) => (Math.abs(centre(b) + 90) < Math.abs(centre(a) + 90) ? b : a), endRuns[0] ?? []);
+    expect(end.length, 'the long note has an end-cap handle').toBeGreaterThan(0);
     const endY = topY + (end[0] + end[end.length - 1]) / 2;
     await dragY(window, x, endY, yc + 10);
     expect(await longNoteCount(window)).toBe(0);

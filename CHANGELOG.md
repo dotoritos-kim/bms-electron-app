@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 This file is automatically maintained by [release-please](https://github.com/googleapis/release-please) based on [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [1.0.0](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.9.1...v1.0.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* **editor:** steady judgment line, keysound placement check ([#47](https://github.com/dotoritos-kim/bms-electron-app/issues/47)) ([234dfc4](https://github.com/dotoritos-kim/bms-electron-app/commit/234dfc4e45bdf6b0431a157e778a775f3e731d57))
+
 ## [0.9.1](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.9.0...v0.9.1) (2026-12-07)
 
 

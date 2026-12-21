@@ -443,10 +443,11 @@ describe('detectOnsetsFromBuffer', () => {
     expect(detectOnsetsFromBuffer(fakeBuffer([signal(300, [[100, 200, 0.1]])]))).toEqual([]); // rise 0.005
   });
 
-  it('a rise 20 ms after an onset is merged into it; one 40 ms later is reported', () => {
-    // The exact 30 ms boundary is deliberately not pinned here: see the known-bug test below.
+  it('a rise 20 or exactly 30 ms after an onset is merged into it; one 40 ms later is reported', () => {
     // rises at 90 and 110 (20 samples apart → merged)
     expect(detectOnsetsFromBuffer(fakeBuffer([signal(300, [[100, 105, 1], [120, 130, 1]])]), 0.1)).toEqual([0.09]);
+    // rises at 90 and 120 only (exactly the 30-sample minimum gap → merged: the gap must be exceeded)
+    expect(detectOnsetsFromBuffer(fakeBuffer([signal(300, [[100, 110, 1], [130, 140, 1]])]), 0.1)).toEqual([0.09]);
     // rises at 90 and 130 (40 samples apart → both)
     expect(detectOnsetsFromBuffer(fakeBuffer([signal(400, [[100, 110, 1], [140, 160, 1]])]), 0.1)).toEqual([0.09, 0.13]);
   });
@@ -485,18 +486,13 @@ describe('detectOnsetsFromBuffer', () => {
     expect(detectOnsetsFromBuffer(buf, 0.1)).toEqual([0.09]);
   });
 
-  // KNOWN BUGS in detectOnsetsFromBuffer. These assert the CORRECT behaviour and are
-  // marked it.fails because the current code gets it wrong. When the bug is fixed the
-  // test starts failing: change it.fails to it. Do not "fix" the expectation instead.
-  it.fails('KNOWN BUG: a hit at the very start of the audio is reported at 0 s', () => {
-    // lastOnset starts at -minGapSamples and the gap check is strict, so i = 0 is rejected
-    // (0 - (-30) > 30 is false). Fix: start lastOnset at -Infinity (or compare with >=).
+  it('a hit at the very start of the audio is reported at 0 s', () => {
+    // the min-gap check must not reject the very first window (no onset before it)
     expect(detectOnsetsFromBuffer(fakeBuffer([signal(300, [[0, 100, 1]])]), 0.1)).toEqual([0]);
   });
 
-  it.fails('KNOWN BUG: a hit in the last full window is reported', () => {
-    // the loop runs while i < length - windowSize, so the window at 280 (280..299) is skipped.
-    // Fix: loop while i <= length - windowSize.
+  it('a hit in the last full window is reported', () => {
+    // the window at 280 (280..299) ends on the last sample and must still be analysed
     expect(detectOnsetsFromBuffer(fakeBuffer([signal(300, [[290, 300, 1]])]), 0.1)).toEqual([0.28]);
   });
 });

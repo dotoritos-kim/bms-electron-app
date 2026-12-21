@@ -238,9 +238,11 @@ export function detectOnsetsFromBuffer(
   const onsets: number[] = [];
   let prevEnergy = 0;
   const minGapSamples = sampleRate * 0.03; // 30ms min gap for finer detection
-  let lastOnset = -minGapSamples;
+  // No onset yet: a hit right at sample 0 must pass the gap check too
+  let lastOnset = -Infinity;
 
-  for (let i = 0; i < channelData.length - windowSize; i += hopSize) {
+  // <= so the last full window (ending exactly at the last sample) is analysed
+  for (let i = 0; i <= channelData.length - windowSize; i += hopSize) {
     let energy = 0;
     for (let j = 0; j < windowSize; j++) {
       energy += channelData[i + j] * channelData[i + j];

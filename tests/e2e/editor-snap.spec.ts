@@ -95,18 +95,24 @@ function rng(seed: number) {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
 }
 
-/** Points spread over measures #000-#002, one or two per lane, never within 3 grid steps of each other in a lane. */
-function scatterPoints(box: { x: number; y: number; width: number; height: number }, seed: number) {
+interface Band { bottom: number; top: number }
+
+/**
+ * Points spread over measures #000-#002, one per band in each lane, never
+ * within 3 grid steps of each other in a lane. Default bands: the lower and
+ * upper half of the canvas between the judgment line and 30% from the top.
+ */
+function scatterPoints(box: { x: number; y: number; width: number; height: number }, seed: number, bands?: [Band, Band]) {
   const r = rng(seed);
   const pts: { x: number; y: number }[] = [];
   // Beat 0 sits on the judgment line, 20% (JUDGMENT_LINE_RATIO) up from the bottom edge
   const bottom = box.y + box.height * 0.8 - 8;
   const top = box.y + box.height * 0.3;
+  const mid = (bottom + top) / 2;
+  const [lower, upper] = bands ?? [{ bottom, top: mid }, { bottom: mid, top }];
   for (let k = 1; k <= 7; k++) {
-    // two bands per lane: lower half and upper half of the range
-    for (const band of [0, 1]) {
-      const span = (bottom - top) / 2;
-      const y = bottom - band * span - (0.1 + 0.8 * r()) * span;
+    for (const band of [lower, upper]) {
+      const y = band.bottom - (0.1 + 0.8 * r()) * (band.bottom - band.top);
       pts.push({ x: keyLaneX(box, k) + (r() - 0.5) * keyLaneWidth(k) * 0.5, y });
     }
   }
@@ -262,7 +268,17 @@ test.describe('Editor grid snap', () => {
   test('clicks between grid lines all land on the grid (incl. a 3/4 measure)', async ({ window }) => {
     await openSnapChart(window);
     const box = await canvasBox(window);
-    const pts = scatterPoints(box, 1234);
+    // One band in measure #000 (beats 0-4) and one in the 3/4 measure #001
+    // (beats 4-7), placed from the measured beat axis. Fixed fractions of the
+    // canvas missed #001 when the toolbar wrapped and the canvas got short.
+    const axis = await beatAxis(window, 2, 0.25);
+    // (the keysound overlays at the top are pointer-events: none; stay a few px inside the canvas)
+    const top1 = Math.max(axis.y(6.8), box.y + 6);
+    expect(top1, 'the 3/4 measure is on screen').toBeLessThan(axis.y(4.3));
+    const pts = scatterPoints(box, 1234, [
+      { bottom: axis.y(0.2), top: Math.max(axis.y(3.8), box.y + 6) },
+      { bottom: axis.y(4.2), top: top1 },
+    ]);
     await window.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await window.waitForTimeout(300);
     for (const p of pts) {
@@ -416,9 +432,11 @@ async function setGrid(window: Page, divisions: number) {
 /**
  * Beat ↔ screen y in key lane k, measured on the canvas: the lock line on the
  * judgment line is beat 0, and sweeping 1px at a time up to the next lock line
- * gives one grid step (`stepBeats` beats at the current grid in measure 0).
+ * gives one grid step (`stepBeats` beats at the current grid in measure 0,
+ * which is `measureBeats` beats long: refinement stays inside it, since the
+ * next measure can have a different grid step).
  */
-async function beatAxis(window: Page, k: number, stepBeats: number) {
+async function beatAxis(window: Page, k: number, stepBeats: number, measureBeats = 4) {
   const box = await canvasBox(window);
   const x = keyLaneX(box, k);
   // beat 0 sits on the judgment line, 20% (JUDGMENT_LINE_RATIO) up from the
@@ -447,18 +465,30 @@ async function beatAxis(window: Page, k: number, stepBeats: number) {
   await window.waitForTimeout(150);
   const clean = await lockLineY(window, k);
   expect(clean).not.toBeNull();
-  beat0Y = clean! + Math.round((lineY - clean!) / stepPx) * stepPx;
+  const anchorY = clean!;
   let pxPerBeat = stepPx / stepBeats;
-  // refine on lines further away (beat 1, then beat 2): small errors per step
-  // would add up over several beats
-  // (beats on this grid: whole multiples of the step)
-  for (const beat of [Math.round(1 / stepBeats) * stepBeats, Math.round(2 / stepBeats) * stepBeats]) {
-    await window.mouse.move(x, beat0Y! - beat * pxPerBeat);
+  const stepsDown = () => Math.round((lineY - anchorY) / (stepBeats * pxPerBeat));
+  // Refine on lines further and further up: small errors per step would add up
+  // over several beats. stepPx is read to the pixel, so on a small window (a
+  // step of ~5px) it can be 20% off. The line a move snaps to is counted in
+  // whole steps from where it actually is, not assumed to be the one aimed at,
+  // and doubling the distance each round keeps that count right while the
+  // error shrinks. The last target stays a step inside measure 0.
+  const maxSteps = Math.floor((measureBeats - stepBeats) / stepBeats) - stepsDown();
+  for (const steps of [...[1, 2, 4, 8].filter((s) => s < maxSteps), maxSteps]) {
+    if (steps < 1) break;
+    const targetY = anchorY - steps * stepBeats * pxPerBeat;
+    if (targetY < box.y + 6) break; // past the top of the canvas
+    await window.mouse.move(x, targetY);
     await window.waitForTimeout(150);
     const line = await lockLineY(window, k);
-    if (line !== null) pxPerBeat = (beat0Y! - line) / beat;
+    if (line === null) continue;
+    const n = Math.round((anchorY - line) / (stepBeats * pxPerBeat));
+    if (n > 0) pxPerBeat = (anchorY - line) / (n * stepBeats);
   }
-  return { x, y: (beat: number) => beat0Y! - beat * pxPerBeat, pxPerBeat, lineY };
+  // beat 0: the grid line nearest the judgment line, counted with the refined step
+  const zeroY = anchorY + stepsDown() * stepBeats * pxPerBeat;
+  return { x, y: (beat: number) => zeroY - beat * pxPerBeat, pxPerBeat, lineY };
 }
 
 /**
@@ -539,9 +569,19 @@ test.describe('Editor grid snap — editing gestures', () => {
     await setGrid(window, 32); // 1/8 beat
     await window.getByText('Long Note', { exact: true }).click();
     await window.waitForTimeout(200);
-    await window.mouse.move(axis.x, axis.y(1) - 1);
+    // Start on the grid line the hover lock line shows near beat 1 and release
+    // one step (1/8 beat) above it. Positions snap to the nearest line, and on
+    // a small window a step is ~3px, so a fixed offset from the measured axis
+    // could land half a step off and draw a two-step note.
+    await window.mouse.move(axis.x, axis.y(1));
+    await window.waitForTimeout(150);
+    const startLine = await lockLineY(window, 3);
+    expect(startLine, 'lock line under the pointer').not.toBeNull();
+    // not a line left over from the axis sweep further up
+    expect(Math.abs(startLine! - axis.y(1)), `lock line at ${startLine}, beat 1 at ${axis.y(1)}`).toBeLessThan(0.5 * axis.pxPerBeat);
+    await window.mouse.move(axis.x, startLine!);
     await window.mouse.down();
-    await window.mouse.move(axis.x, axis.y(1.125) - 1, { steps: 8 });
+    await window.mouse.move(axis.x, startLine! - 0.125 * axis.pxPerBeat, { steps: 8 });
     await window.waitForTimeout(250);
     const lock = await lockLineY(window, 3);
     // shown on the end (its exact length is checked in the saved file below;
@@ -560,7 +600,7 @@ test.describe('Editor grid snap — editing gestures', () => {
   test('a BPM change after a 3/4 measure is drawn where it is (beat 5, not beat 6)', async ({ window }) => {
     await openSnapChart(window, 'test-snap-bpm.bms');
     // measure #000 is 3/4: grid 16 → 3/16-beat steps
-    const axis = await beatAxis(window, 4, 3 / 16);
+    const axis = await beatAxis(window, 4, 3 / 16, 3);
     const box = await canvasBox(window);
     const png = (await window.locator('canvas').first().screenshot()).toString('base64');
     const rows: number[] = await window.evaluate(async ({ data, cx, cssW }) => {

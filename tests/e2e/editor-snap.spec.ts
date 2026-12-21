@@ -184,6 +184,59 @@ async function lockLineYOnce(window: Page, k: number): Promise<number | null> {
   return row === null ? null : box.y + row;
 }
 
+/**
+ * Top and bottom (CSS y) of the note drawn in key lane k closest to `nearY`,
+ * found in a screenshot: rows bright across lane k but not across lane
+ * `emptyK` (an empty lane). Measure and beat lines cross every lane, so they
+ * are bright in both. The mouse is moved off the lanes first so no hover
+ * preview or lock line is drawn. null when no note is found within 40px.
+ */
+async function noteSpanY(window: Page, k: number, emptyK: number, nearY: number): Promise<{ top: number; bottom: number } | null> {
+  const box = await canvasBox(window);
+  await window.mouse.move(box.x + 2, box.y + 2);
+  await window.waitForTimeout(150);
+  const png = (await window.locator('canvas').first().screenshot()).toString('base64');
+  const span = (lane: number) => {
+    const half = keyLaneWidth(lane) * 0.35;
+    return { x0: keyLaneX(box, lane) - box.x - half, x1: keyLaneX(box, lane) - box.x + half };
+  };
+  const runs = await window.evaluate(async ({ data, a, b, cssW }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const scale = img.width / cssW;
+    const { data: px } = ctx.getImageData(0, 0, c.width, c.height);
+    const bright = (y: number, s: { x0: number; x1: number }) => {
+      const xa = Math.floor(s.x0 * scale), xb = Math.floor(s.x1 * scale);
+      let n = 0;
+      for (let x = xa; x < xb; x++) {
+        const i = (y * c.width + x) * 4;
+        if (px[i] + px[i + 1] + px[i + 2] > 300) n++;
+      }
+      return n >= (xb - xa) * 0.8;
+    };
+    const out: { top: number; bottom: number }[] = [];
+    let start = -1;
+    for (let y = 0; y <= c.height; y++) {
+      const on = y < c.height && bright(y, a) && !bright(y, b);
+      if (on && start < 0) start = y;
+      if (!on && start >= 0) { out.push({ top: start / scale, bottom: y / scale }); start = -1; }
+    }
+    return out;
+  }, { data: png, a: span(k), b: span(emptyK), cssW: box.width });
+  let best: { top: number; bottom: number } | null = null;
+  for (const r of runs) {
+    const run = { top: box.y + r.top, bottom: box.y + r.bottom };
+    const dist = Math.abs((run.top + run.bottom) / 2 - nearY);
+    if (dist <= 40 && (!best || dist < Math.abs((best.top + best.bottom) / 2 - nearY))) best = run;
+  }
+  return best;
+}
+
 test.describe('Editor grid snap', () => {
   test('lanes are found and clicks snap in a small window too', async ({ electronApp, window }) => {
     await electronApp.evaluate(({ BrowserWindow }) => {
@@ -447,12 +500,18 @@ test.describe('Editor grid snap — editing gestures', () => {
     await window.keyboard.press('v');
     await window.waitForTimeout(200);
     axis = await followJudgmentLine(window, axis);
-    // press on the note body, above its line (snaps a few grid steps above the note)
-    const pressY = axis.y(1) - 5;
+    // Press on the note's body, found on screen. Just above a short note is its
+    // stretch handle (top edge + hit margin): pressing there turns it into a
+    // long note instead of moving it. On CI's small window the note is ~4px
+    // thick and the measured axis can be a few px off, so a fixed offset from
+    // the beat line landed on that handle.
+    const note = await noteSpanY(window, 2, 4, axis.y(1));
+    expect(note, 'placed note visible in lane 2').not.toBeNull();
+    const pressY = note!.bottom - (note!.bottom - note!.top) * 0.3;
     await window.mouse.move(axis.x, pressY);
     await window.mouse.down();
     // measure #001 is 3/4 (beats 4-7): 3/64-beat steps from beat 4
-    const targetY = axis.y(4 + 10 * (3 / 64)) - 5;
+    const targetY = pressY - (4 + 10 * (3 / 64) - 1) * axis.pxPerBeat;
     await window.mouse.move(axis.x, targetY, { steps: 25 });
     await window.waitForTimeout(250);
     const dragLine = await lockLineY(window, 2);
@@ -468,6 +527,8 @@ test.describe('Editor grid snap — editing gestures', () => {
     await save(window);
     const notes = savedNotes();
     expect(notes).toHaveLength(1);
+    // moved, still a short note (a long note would be on channel 5x)
+    expect(notes[0].channel).toBe('12');
     expect(notes[0].measure).toBe(1);
     expect((notes[0].index * 64) % notes[0].length, `index ${notes[0].index}/${notes[0].length}`).toBe(0);
   });

@@ -38,16 +38,19 @@ jobs:
           npm run build --workspace=@rhythm-archive/bms-player
           npm run build --workspace=@rhythm-archive/bms-editor
 
+      # One incremental file per target. A shared fallback key used to restore
+      # another target's file, and Stryker then counted that file's old
+      # results too: the autoChart.ts job reported a score that mixed in
+      # file.ts and fell under the break threshold.
       - name: Restore Stryker incremental cache
         uses: actions/cache@v4
         with:
-          path: .stryker-tmp
-          key: stryker-${{ runner.os }}-${{ strategy.job-index }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts', 'tests/**/*.tsx') }}
+          path: .stryker-tmp/incremental-${{ strategy.job-index }}.json
+          key: stryker-v2-${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts', 'tests/**/*.tsx', 'vendor/*/src/**/*.ts', 'vendor/*/src/**/*.tsx') }}
           restore-keys: |
-            stryker-${{ runner.os }}-${{ strategy.job-index }}-
-            stryker-${{ runner.os }}-
+            stryker-v2-${{ runner.os }}-${{ matrix.target }}-
 
-      - run: npx stryker run --mutate "${{ matrix.target }}"
+      - run: npx stryker run --mutate "${{ matrix.target }}" --incrementalFile ".stryker-tmp/incremental-${{ strategy.job-index }}.json"
 
       - uses: actions/upload-artifact@v4
         if: always()

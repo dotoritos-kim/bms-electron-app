@@ -17,3 +17,7 @@ fuzz-out.txt
 # Claude Code local config
 .claude/
 *.autosave
+
+# Stryker mutation testing (sandbox, incremental cache, HTML report)
+.stryker-tmp/
+reports/mutation/

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 This file is automatically maintained by [release-please](https://github.com/googleapis/release-please) based on [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [1.0.1](https://github.com/dotoritos-kim/bms-electron-app/compare/v1.0.0...v1.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **auto-chart:** detect onsets at the very start and end of the audio; snap E2E on any window size ([#52](https://github.com/dotoritos-kim/bms-electron-app/issues/52)) ([9087e84](https://github.com/dotoritos-kim/bms-electron-app/commit/9087e84aa5eb14affc3737f1d45d48541830f8e3))
+* **ci:** stop the snap drag E2E flake and the nightly mutation failure ([#50](https://github.com/dotoritos-kim/bms-electron-app/issues/50)) ([fac20d2](https://github.com/dotoritos-kim/bms-electron-app/commit/fac20d2c13ef9027d100cffc5fa52b0881d65086))
+
 ## [1.0.0](https://github.com/dotoritos-kim/bms-electron-app/compare/v0.9.1...v1.0.0) (2026-12-20)
 
 
